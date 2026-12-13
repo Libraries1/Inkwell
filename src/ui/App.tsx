@@ -1,11 +1,14 @@
 import { useCallback, useEffect, useMemo, useState } from 'preact/hooks';
 import { requestPersistence } from '../lib/db';
 import type { Settings as S } from '../lib/schema';
-import { derive, loadSnapshot, updateSettings, type Snapshot } from '../lib/store';
+import { derive, loadSnapshot, streakDays, updateSettings, type Snapshot } from '../lib/store';
 import { refreshSyncStatus, sync } from '../lib/syncer';
 import { Home } from './Home';
 import { Settings } from './Settings';
+import { Splash, useSplash } from './Splash';
 import { Study } from './Study';
+import { applyTheme } from './theme';
+import { Welcome } from './Welcome';
 
 function currentPath(): string {
   return location.hash.replace(/^#/, '') || '/';
@@ -68,6 +71,14 @@ export function App() {
   }, [path]);
 
   const derived = useMemo(() => (snap ? derive(snap) : null), [snap, tick]);
+  const streak = useMemo(() => (snap ? streakDays(snap.log, snap.settings.resetHour) : 0), [snap, tick]);
+  const splash = useSplash();
+
+  // Paint the chosen theme, contrast and text size.
+  const look = snap ? `${snap.settings.theme}|${snap.settings.highContrast}|${snap.settings.textScale}` : '';
+  useEffect(() => {
+    if (snap) applyTheme(snap.settings.theme, snap.settings.highContrast, snap.settings.textScale);
+  }, [look]);
 
   const go = useCallback((p: string) => {
     location.hash = p;
@@ -86,18 +97,38 @@ export function App() {
   if (error) {
     return (
       <div class="screen">
-        <div class="banner">Inkwell could not open its local database: {error}</div>
+        <div class="empty">
+          <h2>The inkwell is stuck</h2>
+          <p>Inkwell could not open its local database: {error}</p>
+          <p>Close other Inkwell tabs and reload. If you are in a private window, open Inkwell in a normal one.</p>
+          <button class="btn primary" onClick={() => location.reload()}>
+            Reload
+          </button>
+        </div>
       </div>
     );
   }
   if (!snap || !derived) return <div class="screen" />;
+
+  const view = screen();
+  return (
+    <>
+      {view}
+      {splash && <Splash />}
+    </>
+  );
+
+  function screen() {
+  if (!snap || !derived) return null;
+  if (!snap.settings.welcomed) return <Welcome settings={snap.settings} save={save} />;
 
   const study = path.match(/^\/study\/([^/]+)$/);
   if (study?.[1]) {
     return <Study key={study[1]} deckId={decodeURIComponent(study[1])} derived={derived} settings={snap.settings} refresh={refresh} saveSettings={save} go={go} />;
   }
   if (path === '/settings') {
-    return <Settings settings={snap.settings} derived={derived} save={save} refresh={refresh} go={go} persisted={persisted} runSync={runSync} />;
+    return <Settings settings={snap.settings} derived={derived} save={save} refresh={refresh} go={go} persisted={persisted} runSync={runSync} path={path} />;
   }
-  return <Home derived={derived} problems={snap.problems} go={go} persisted={persisted} runSync={runSync} />;
+  return <Home derived={derived} problems={snap.problems} settings={snap.settings} streak={streak} path={path} go={go} persisted={persisted} runSync={runSync} />;
+  }
 }

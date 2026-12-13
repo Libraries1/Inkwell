@@ -7,6 +7,8 @@ import { APP_VERSION, exportAll, importText, removeDeck, type Derived } from '..
 import { syncStatus } from '../lib/syncer';
 import { getGitHubSettings, resetSyncMeta, setGitHubSettings } from '../lib/syncstore';
 import { useSyncStatus } from './SyncDot';
+import { TabBar } from './TabBar';
+import { THEME_IDS, THEMES } from './theme';
 
 interface Props {
   settings: S;
@@ -16,6 +18,7 @@ interface Props {
   go: (p: string) => void;
   persisted: boolean | null;
   runSync: (push: boolean) => Promise<void>;
+  path: string;
 }
 
 function defaultRepo(): string {
@@ -75,7 +78,7 @@ function GitHubSection({ runSync, deviceId }: { runSync: (push: boolean) => Prom
   const canSave = validRepo && (token.trim().length > 0 || saved?.hasToken) && !busy;
 
   return (
-    <section>
+    <section class="grain">
       <h2>GitHub sync</h2>
       {result && <p class={`hint ${result.error ? 'danger' : 'ok-text'}`}>{result.text}</p>}
       <label for="repo">Data repository</label>
@@ -117,7 +120,7 @@ function GitHubSection({ runSync, deviceId }: { runSync: (push: boolean) => Prom
   );
 }
 
-export function Settings({ settings, derived, save, refresh, go, persisted, runSync }: Props) {
+export function Settings({ settings, derived, save, refresh, go, persisted, runSync, path }: Props) {
   const [groups, setGroups] = useState<VoiceGroup[]>([]);
   const [msg, setMsg] = useState<{ text: string; error?: boolean } | null>(null);
   const [deviceId, setDeviceId] = useState(settings.deviceId);
@@ -166,19 +169,57 @@ export function Settings({ settings, derived, save, refresh, go, persisted, runS
   };
 
   return (
-    <div class="screen settings">
-      <div class="topbar">
-        <button class="icon-btn" aria-label="Back" onClick={() => go('/')}>
-          ‹
-        </button>
-        <div class="title">Settings</div>
-      </div>
+    <div class="screen settings tabs">
+      <h1 class="page-title">Settings</h1>
 
-      {msg && <div class={msg.error ? 'banner' : 'notice'}>{msg.text}</div>}
+      {msg && <div class={msg.error ? 'banner' : 'notice'} role="status">{msg.text}</div>}
+
+      <section class="grain">
+        <h2>Appearance</h2>
+        <div class="themes" role="group" aria-label="Theme">
+          {THEME_IDS.map((id) => {
+            const t = THEMES[id];
+            return (
+              <button key={id} class="theme-pick" aria-pressed={settings.theme === id} title={t.when} onClick={() => set({ theme: id })}>
+                <span class="swatch" style={{ background: t.paper }}>
+                  <b style={{ color: t.ink }}>Aa</b>
+                  <i style={{ background: t.accent }} />
+                  <em>
+                    {[t.again, t.hard, t.good, t.easy].map((c) => <u key={c} style={{ background: c }} />)}
+                  </em>
+                </span>
+                {t.name}
+              </button>
+            );
+          })}
+        </div>
+        <p class="hint">{THEMES[settings.theme].when}.</p>
+        <div class="toggle">
+          <label for="hc">High contrast</label>
+          <input id="hc" class="switch" type="checkbox" checked={settings.highContrast} onChange={(e) => set({ highContrast: (e.target as HTMLInputElement).checked })} />
+        </div>
+        <label for="ts">Text size: {Math.round(settings.textScale * 100)}%</label>
+        <input id="ts" type="range" min={0.85} max={1.4} step={0.05} value={settings.textScale} onChange={(e) => set({ textScale: Number((e.target as HTMLInputElement).value) })} />
+        <label>The raven</label>
+        <div class="seg">
+          {(['lively', 'calm', 'off'] as const).map((c) => (
+            <button key={c} class={settings.companion === c ? 'on' : ''} aria-pressed={settings.companion === c} onClick={() => set({ companion: c })}>
+              {c === 'lively' ? 'Lively' : c === 'calm' ? 'Calm' : 'Off'}
+            </button>
+          ))}
+        </div>
+        <p class="hint">
+          {settings.companion === 'lively'
+            ? 'Reacts to your grades, wonders with you on hard cards, and sleeps when you finish.'
+            : settings.companion === 'calm'
+              ? 'Keeps still while you study; still waves hello and sleeps when you finish.'
+              : 'The raven stays away.'}
+        </p>
+      </section>
 
       <GitHubSection runSync={runSync} deviceId={settings.deviceId} />
 
-      <section>
+      <section class="grain">
         <h2>Study</h2>
         <label for="ret">Desired retention: {Math.round(settings.retention * 100)}%</label>
         <input id="ret" type="range" min={0.8} max={0.95} step={0.01} value={settings.retention} onChange={(e) => set({ retention: Number((e.target as HTMLInputElement).value) })} />
@@ -198,7 +239,7 @@ export function Settings({ settings, derived, save, refresh, go, persisted, runS
         </select>
       </section>
 
-      <section>
+      <section class="grain">
         <h2>Daily limits on this device</h2>
         <div class="limits">
           <span class="h">Deck</span>
@@ -215,7 +256,7 @@ export function Settings({ settings, derived, save, refresh, go, persisted, runS
         <p class="hint">Deck files set the defaults (usually 6 new and 200 reviews a day).</p>
       </section>
 
-      <section>
+      <section class="grain">
         <h2>Audio</h2>
         {!speechSupported() ? (
           <p class="hint">This browser has no speech voices.</p>
@@ -243,8 +284,8 @@ export function Settings({ settings, derived, save, refresh, go, persisted, runS
               <button class={settings.speechRate === 1 ? 'on' : ''} onClick={() => set({ speechRate: 1 })}>1.0×</button>
             </div>
             <div class="toggle" style={{ marginTop: 10 }}>
-              <span>Auto-play on flip</span>
-              <input type="checkbox" checked={settings.autoPlay} onChange={(e) => set({ autoPlay: (e.target as HTMLInputElement).checked })} />
+              <label for="ap">Read the answer aloud on flip</label>
+              <input id="ap" class="switch" type="checkbox" checked={settings.autoPlay} onChange={(e) => set({ autoPlay: (e.target as HTMLInputElement).checked })} />
             </div>
             <p class="hint">
               Better voices: on Android, install Google's English voices (Settings › Text-to-speech). On iPhone, download an Enhanced or Premium English voice
@@ -254,7 +295,7 @@ export function Settings({ settings, derived, save, refresh, go, persisted, runS
         )}
       </section>
 
-      <section>
+      <section class="grain">
         <h2>Backup</h2>
         <div class="inline">
           <button class="btn" onClick={() => void doExport()}>Export all</button>
@@ -268,7 +309,7 @@ export function Settings({ settings, derived, save, refresh, go, persisted, runS
         <p class="hint">Storage: {persisted === null ? 'checking…' : persisted ? 'protected from automatic clearing.' : 'not yet protected; install to the home screen.'}</p>
       </section>
 
-      <section>
+      <section class="grain">
         <h2>Device</h2>
         <label for="dev">Device id</label>
         <div class="inline">
@@ -286,6 +327,7 @@ export function Settings({ settings, derived, save, refresh, go, persisted, runS
       </section>
 
       <div class="version">Inkwell {APP_VERSION}</div>
+      <TabBar path={path} go={go} />
     </div>
   );
 }

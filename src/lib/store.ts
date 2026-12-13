@@ -199,3 +199,18 @@ export function mergeQueues(views: DeckView[]): Queue {
   q.laterToday.sort((a, b) => a.due.getTime() - b.due.getTime());
   return q;
 }
+
+/** Days in a row with at least one review, counting today if you studied, else ending yesterday. */
+export function streakDays(log: readonly StoredLog[], resetHour: number, now = new Date()): number {
+  const days = new Set<number>();
+  for (const r of effectiveReviews(log as unknown as LogLine[])) days.add(dayStart(new Date(r.ts), resetHour).getTime());
+  let day = dayStart(now, resetHour);
+  if (!days.has(day.getTime())) day = dayStart(new Date(day.getTime() - 12 * 3600e3), resetHour);
+  let n = 0;
+  while (days.has(day.getTime())) {
+    n++;
+    // Step back one calendar day and re-anchor at the reset hour (handles DST changes).
+    day = dayStart(new Date(day.getTime() - 12 * 3600e3), resetHour);
+  }
+  return n;
+}

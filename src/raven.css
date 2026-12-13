@@ -1,0 +1,81 @@
+/* The raven rig: moods are classes on a wrapper (m-idle, m-nailed, ...). Generated from the design board. */
+.rv g,.rv path,.rv text,.rv circle{transform-box:fill-box}
+.rv .w-up,.rv .w-wave,.rv .p-ruffle,.rv .p-letter,.rv .e-happy,.rv .e-closed,.rv .e-worry,.rv .p-blush,.rv .p-spark,.rv .p-streak,.rv .p-dots,.rv .p-drop,.rv .p-zzz,.rv .p-ink{display:none}
+.rv .p-breathe{transform-origin:50% 100%;animation:rv-breathe 3.6s ease-in-out infinite}
+.rv .p-blink{transform-origin:50% 50%;animation:rv-blink 4.6s infinite}
+.rv .p-head{transform-origin:20% 95%;animation:rv-look 7.2s ease-in-out infinite}
+.rv .p-tilt{transform-origin:20% 95%;transition:transform .55s cubic-bezier(.34,1.56,.64,1)}
+.rv .p-tail{transform-origin:100% 0%;animation:rv-tail 3.6s ease-in-out infinite}
+.rv .p-jump,.rv .p-shadow{transform-origin:50% 100%}
+.rv .p-pos{transition:transform .6s cubic-bezier(.22,1,.36,1)}
+@keyframes rv-breathe{50%{transform:scale(1.012,1.028)}}
+@keyframes rv-blink{0%,93%,97.5%,100%{transform:scaleY(1)}95%{transform:scaleY(.08)}}
+@keyframes rv-look{0%,100%{transform:rotate(0)}28%{transform:rotate(-4deg)}34%{transform:rotate(-4deg)}62%{transform:rotate(3deg)}70%{transform:rotate(3deg)}}
+@keyframes rv-tail{50%{transform:rotate(-3deg)}}
+.m-hello .w-wave,.m-hello .e-happy,.m-hello .p-blush{display:inline}.m-hello .e-open{display:none}
+.m-hello .w-wave{transform-origin:85% 95%;animation:rv-wave 2.2s cubic-bezier(.45,0,.55,1) infinite}
+@keyframes rv-wave{0%,62%,100%{transform:rotate(0)}12%,36%{transform:rotate(-22deg)}24%,48%{transform:rotate(6deg)}}
+.m-hello .p-tilt{transform:rotate(-7deg)}
+.m-nailed .w-up,.m-nailed .e-happy,.m-nailed .p-blush,.m-nailed .p-spark,.m-streak .w-up,.m-streak .e-happy,.m-streak .p-blush,.m-streak .p-spark,.m-streak .p-streak{display:inline}
+.m-nailed .e-open,.m-streak .e-open,.m-nailed .w-fold,.m-streak .w-fold{display:none}
+.m-nailed .p-jump{animation:rv-hop 1.9s cubic-bezier(.33,0,.2,1) infinite}
+.m-nailed .p-shadow{animation:rv-shadow 1.9s cubic-bezier(.33,0,.2,1) infinite}
+@keyframes rv-hop{0%{transform:none}9%{transform:scale(1.07,.9)}24%{transform:translateY(-17px) scale(.95,1.07)}33%{transform:translateY(-20px) scale(1)}45%{transform:translateY(0) scale(1.09,.89)}53%{transform:scale(.97,1.04)}61%,100%{transform:none}}
+@keyframes rv-shadow{0%,9%,45%,100%{transform:scale(1);opacity:.16}33%{transform:scale(.62);opacity:.08}}
+.rv .w-left{transform-origin:100% 100%}.rv .w-right{transform-origin:0% 100%}
+.m-nailed .w-left{animation:rv-flapl 1.9s ease-in-out infinite}.m-nailed .w-right{animation:rv-flapr 1.9s ease-in-out infinite}
+@keyframes rv-flapl{0%,9%,61%,100%{transform:rotate(0)}24%{transform:rotate(14deg)}36%{transform:rotate(-10deg)}48%{transform:rotate(6deg)}}
+@keyframes rv-flapr{0%,9%,61%,100%{transform:rotate(0)}24%{transform:rotate(-14deg)}36%{transform:rotate(10deg)}48%{transform:rotate(-6deg)}}
+.rv .s{transform-origin:50% 50%;opacity:0}
+.m-nailed .s,.m-streak .s{animation:rv-twinkle 1.9s cubic-bezier(.2,.8,.2,1) infinite}
+.m-nailed .s1,.m-streak .s1{animation-delay:.42s}.m-nailed .s2,.m-streak .s2{animation-delay:.55s}.m-nailed .s3,.m-streak .s3{animation-delay:.66s}.m-nailed .s0,.m-streak .s0{animation-delay:.3s}
+@keyframes rv-twinkle{0%{opacity:0;transform:scale(0) rotate(0)}18%{opacity:1;transform:scale(1.15) rotate(40deg)}30%{transform:scale(1) rotate(60deg)}55%,100%{opacity:0;transform:scale(.3) rotate(110deg)}}
+.m-streak .p-jump{animation:rv-dance 1.2s cubic-bezier(.33,0,.2,1) infinite}
+.m-streak .p-shadow{animation:rv-shadow 1.2s cubic-bezier(.33,0,.2,1) infinite}
+@keyframes rv-dance{0%{transform:none}12%{transform:scale(1.06,.92)}30%{transform:translateY(-14px) rotate(-6deg)}45%{transform:translateY(0) scale(1.06,.92)}62%{transform:translateY(-12px) rotate(6deg)}80%{transform:scale(1.05,.93)}92%,100%{transform:none}}
+.m-streak .w-left{animation:rv-flapl 1.2s ease-in-out infinite}.m-streak .w-right{animation:rv-flapr 1.2s ease-in-out infinite}
+.m-streak .badge{transform-origin:50% 50%;animation:rv-pop 1.2s cubic-bezier(.34,1.56,.64,1) infinite}
+@keyframes rv-pop{0%{transform:scale(.6);opacity:0}25%{transform:scale(1.15);opacity:1}45%,85%{transform:scale(1);opacity:1}100%{opacity:0}}
+.m-oops .e-worry,.m-oops .p-ruffle,.m-oops .p-drop,.m-oops .p-blush{display:inline}.m-oops .e-open{display:none}
+.m-oops .p-tilt{transform:rotate(13deg)}
+.m-oops .p-jump{animation:rv-ruffle 2.8s ease-in-out infinite}
+@keyframes rv-ruffle{0%,30%,100%{transform:none}4%{transform:translateX(-1.6px) rotate(-1deg)}8%{transform:translateX(1.6px) rotate(1deg)}12%{transform:translateX(-1.1px)}16%{transform:translateX(1px)}20%{transform:none}}
+.m-oops .p-ruffle{transform-origin:50% 50%;animation:rv-tuft 2.8s ease-out infinite}
+@keyframes rv-tuft{0%{opacity:0;transform:scale(.6)}6%{opacity:1;transform:scale(1.1)}14%{transform:scale(1)}60%{opacity:1}75%,100%{opacity:0}}
+.m-oops .drop{transform-origin:50% 0%;animation:rv-drop 2.8s cubic-bezier(.55,0,1,.45) infinite}
+@keyframes rv-drop{0%,8%{opacity:0;transform:translateY(-4px) scale(.6)}18%{opacity:.95;transform:translateY(0) scale(1)}60%{opacity:.9;transform:translateY(10px) scale(1,1.08)}80%,100%{opacity:0;transform:translateY(18px) scale(.8)}}
+.m-thinking .p-dots{display:inline}.m-thinking .p-tilt{transform:rotate(-15deg)}
+.rv .d{transform-origin:50% 50%}
+.m-thinking .d{animation:rv-dots 2.6s ease-in-out infinite}.m-thinking .d2{animation-delay:.32s}.m-thinking .d3{animation-delay:.64s}
+@keyframes rv-dots{0%,8%{opacity:0;transform:translateY(5px) scale(.5)}22%{opacity:1;transform:translateY(0) scale(1.08)}30%,62%{opacity:1;transform:scale(1)}80%,100%{opacity:0;transform:translateY(-3px) scale(.8)}}
+.m-dozing .e-closed,.m-dozing .p-zzz,.m-asleep .e-closed,.m-asleep .p-zzz,.m-asleep .p-ink{display:inline}
+.m-dozing .e-open,.m-asleep .e-open,.m-asleep .p-legs{display:none}
+.m-dozing .p-breathe,.m-asleep .p-breathe{animation-duration:5s}
+.m-dozing .p-head,.m-asleep .p-head{animation:rv-nod 5s ease-in-out infinite}
+@keyframes rv-nod{0%,100%{transform:rotate(7deg)}44%{transform:rotate(15deg)}49%{transform:rotate(3deg)}56%{transform:rotate(8deg)}}
+.m-asleep .p-head{animation-name:rv-nod-soft}
+@keyframes rv-nod-soft{0%,100%{transform:rotate(10deg)}50%{transform:rotate(13deg)}}
+.m-asleep .p-pos{transform:translateY(-44px)}.m-asleep .p-shadow{transform:translateY(6px) scale(1.25)}
+.rv .z{opacity:0;transform-origin:0% 100%}
+.m-dozing .z,.m-asleep .z{animation:rv-z 4.2s cubic-bezier(.25,.6,.4,1) infinite}
+.m-dozing .z2,.m-asleep .z2{animation-delay:1.4s}.m-dozing .z3,.m-asleep .z3{animation-delay:2.8s}
+@keyframes rv-z{0%{opacity:0;transform:translate(0,0) scale(.5) rotate(-8deg)}12%{opacity:.95}30%{transform:translate(6px,-12px) scale(.72) rotate(6deg)}52%{transform:translate(-3px,-25px) scale(.88) rotate(-6deg)}74%{opacity:.5;transform:translate(6px,-38px) scale(1) rotate(5deg)}100%{opacity:0;transform:translate(1px,-50px) scale(1.08) rotate(-3deg)}}
+.m-asleep .z{animation-name:rv-z}.m-asleep .p-zzz{transform:translate(-14px,-46px)}
+.m-post .p-letter{display:inline}
+.m-post .p-pos{animation:rv-fly 3.4s cubic-bezier(.22,1,.36,1) infinite}
+@keyframes rv-fly{0%{opacity:0;transform:translate(-130px,-70px) rotate(-12deg)}8%{opacity:1}38%{transform:translate(0,-8px) rotate(2deg)}46%{transform:translate(0,1px) scale(1.05,.93)}54%,100%{transform:none}}
+.m-post .p-shadow{animation:rv-landshadow 3.4s cubic-bezier(.22,1,.36,1) infinite}
+@keyframes rv-landshadow{0%,20%{transform:scale(.3);opacity:0}46%,100%{transform:scale(1);opacity:.16}}
+.m-post .w-up{display:inline;animation:rv-flight 3.4s linear infinite}
+.m-post .w-fold{animation:rv-fold 3.4s linear infinite}
+@keyframes rv-flight{0%,4%,12%,20%,28%{transform:rotate(-26deg);opacity:1}8%,16%,24%,32%{transform:rotate(16deg);opacity:1}38%{transform:rotate(0);opacity:1}42%,100%{opacity:0}}
+@keyframes rv-fold{0%,38%{opacity:0}44%,100%{opacity:1}}
+.m-post .p-letter{transform-origin:0% 50%;animation:rv-swing 3.4s ease-in-out infinite}
+@keyframes rv-swing{0%,46%,100%{transform:rotate(0)}56%{transform:rotate(-5deg)}66%{transform:rotate(3deg)}76%{transform:rotate(-1deg)}}
+.rm .rv *{animation:none!important;transition:opacity .1s!important}
+@media (prefers-reduced-motion:reduce){.rv *{animation:none!important}}
+.m-nod .e-happy{display:inline}.m-nod .e-open{display:none}
+.m-nod .p-tilt{animation:rv-nodding .45s cubic-bezier(.34,1.56,.64,1)}
+@keyframes rv-nodding{0%{transform:rotate(0)}40%{transform:rotate(11deg)}100%{transform:rotate(0)}}
+.raven.stepping .p-jump{animation:rv-step .5s cubic-bezier(.33,0,.2,1)}
+@keyframes rv-step{0%{transform:none}20%{transform:scale(1.05,.93)}50%{transform:translateY(-6px) scale(.97,1.04)}80%{transform:scale(1.04,.95)}100%{transform:none}}
