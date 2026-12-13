@@ -1,9 +1,10 @@
 import sampleDeck from '../data/sample-deck.json';
 import { buildExport, lineId, planImport } from './backup';
-import { cardsForDeck, type CardDef } from './cards';
+import type { CardDef } from './cards';
 import { db, getSettingsRaw, saveSettings, type StoredDeck, type StoredLog } from './db';
 import { hashString, newDeviceId, newId } from './ids';
-import { buildQueue, dayStart, effectiveReviews, makeScheduler, replay, type CardState, type Limits, type Queue } from './scheduler';
+import { applyAliases, buildTree, collectAliases, planDay, type Group } from './library';
+import { dayStart, effectiveReviews, makeScheduler, replay, type CardState, type Queue } from './scheduler';
 import { parseDeckFile, SettingsSchema, type DeckFile, type LogLine, type ReviewLine, type Settings } from './schema';
 
 export const APP_VERSION = __APP_VERSION__;
@@ -67,6 +68,7 @@ export interface ReviewInput {
   rating: 1 | 2 | 3 | 4;
   ms: number;
   example: number;
+  exampleId?: string;
   mode: 'srs' | 'cram';
   answer?: string;
 }
@@ -79,6 +81,7 @@ export async function recordReview(input: ReviewInput, settings: Settings, now =
     rating: input.rating,
     ms: Math.round(Math.min(input.ms, 10 * 60 * 1000)),
     example: input.example,
+    ...(input.exampleId ? { exampleId: input.exampleId } : {}),
     mode: input.mode,
     device: settings.deviceId,
     app: APP_VERSION,
@@ -146,45 +149,70 @@ export async function removeDeck(id: string): Promise<void> {
 /* ---------- derived study state ---------- */
 
 export interface DeckView {
+  /** The deck file's id: a top deck (`usage`) or a subdeck (`usage/confusables`). */
+  id: string;
+  groupId: string;
   deck: DeckFile;
   cards: CardDef[];
-  limits: Limits;
   queue: Queue;
+}
+
+export interface GroupView {
+  id: string;
+  group: Group;
+  /** Deck views of its subdecks (or of the deck itself when it has none). */
+  leaves: DeckView[];
+  counts: Queue['counts'];
+  /** Today's share of the global new-card limit. */
+  share: number;
 }
 
 export interface Derived {
   states: Map<string, CardState>;
+  /** Every deck file that holds notes, in library order. */
   decks: DeckView[];
+  groups: GroupView[];
   cardById: Map<string, { card: CardDef; deck: DeckFile }>;
+  buried: string[];
 }
 
 export function derive(snap: Snapshot, now = new Date()): Derived {
   const f = makeScheduler(snap.settings.retention);
-  const lines = snap.log as LogLine[];
+  const files = snap.decks.map((d) => d.file);
+  // Moved card ids are mapped before replay, so history recorded under an old id carries over.
+  const lines = applyAliases(snap.log as LogLine[], collectAliases(files));
   const states = replay(lines, f);
   const start = dayStart(now, snap.settings.resetHour);
   const today = effectiveReviews(lines).filter((r) => new Date(r.ts) >= start);
+  const tree = buildTree(files);
+  const plan = planDay({ groups: tree, states, today, settings: snap.settings, now });
   const cardById = new Map<string, { card: CardDef; deck: DeckFile }>();
-  const decks = snap.decks.map((d) => {
-    const cards = cardsForDeck(d.file);
-    for (const c of cards) cardById.set(c.id, { card: c, deck: d.file });
-    const o = snap.settings.limits[d.id];
-    const limits: Limits = {
-      newPerDay: o?.newPerDay ?? d.file.deck.newPerDay,
-      reviewsPerDay: o?.reviewsPerDay ?? d.file.deck.reviewsPerDay,
-    };
-    const queue = buildQueue(cards, states, today, limits, {
-      now,
-      resetHour: snap.settings.resetHour,
-      newOrder: snap.settings.newOrder,
-      seed: snap.settings.deviceId + start.toISOString(),
+  const decks: DeckView[] = [];
+  const groups: GroupView[] = tree.map((g) => {
+    const leaves = g.leaves.map((l) => {
+      for (const c of l.cards) cardById.set(c.id, { card: c, deck: l.file });
+      const v: DeckView = { id: l.id, groupId: g.id, deck: l.file, cards: l.cards, queue: plan.queues.get(l.id)! };
+      decks.push(v);
+      return v;
     });
-    return { deck: d.file, cards, limits, queue };
+    const counts = { new: 0, learning: 0, review: 0 };
+    for (const v of leaves) {
+      counts.new += v.queue.counts.new;
+      counts.learning += v.queue.counts.learning;
+      counts.review += v.queue.counts.review;
+    }
+    return { id: g.id, group: g, leaves, counts, share: plan.shares.get(g.id) ?? 0 };
   });
-  return { states, decks, cardById };
+  return { states, decks, groups, cardById, buried: plan.buried };
 }
 
-/** One queue for "Study all": each deck keeps its own limits. */
+/** Deck views that a study session for `deckId` covers: all, a top deck with its subdecks, or one subdeck. */
+export function viewsFor(derived: Derived, deckId: string): DeckView[] {
+  if (deckId === 'all') return derived.decks;
+  return derived.decks.filter((d) => d.id === deckId || d.groupId === deckId);
+}
+
+/** One queue for a session over several decks; the day's plan already applied every limit. */
 export function mergeQueues(views: DeckView[]): Queue {
   const q: Queue = { learning: [], review: [], new: [], laterToday: [], counts: { new: 0, learning: 0, review: 0 } };
   for (const v of views) {

@@ -1,9 +1,12 @@
 import { z } from 'zod';
 
-/** Deck file schema versions this build of the app understands. */
-export const SUPPORTED_SCHEMA = 1;
+/** Deck file schema versions this build of the app understands. 2 adds the deck tree, example ids and aliases. */
+export const SUPPORTED_SCHEMAS = [1, 2] as const;
+export const SUPPORTED_SCHEMA = 2;
 
 export const NOTE_TYPES = [
+  'nuance',
+  /** Schema 1 name of nuance; read as nuance. */
   'vocab_nuance',
   'semantic_calque',
   'collocation',
@@ -34,6 +37,9 @@ const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'expected a date like 20
 const noteId = z
   .string()
   .regex(/^n_[a-z0-9_]+$/, 'note ids look like n_<headword>, lowercase letters, digits and _');
+const deckId = z
+  .string()
+  .regex(/^[a-z0-9-]+(\/[a-z0-9-]+)?$/, 'deck ids are lowercase words joined by -, with one optional /subdeck part');
 const tag = z.string().regex(/^[a-z0-9_-]+(:[a-z0-9_.-]+)?$/, 'tags look like key:value, lowercase');
 
 /**
@@ -65,17 +71,58 @@ export const FieldsSchema = z
     goal: z.string().optional(),
     models: z.array(z.string()).optional(),
     why: z.string().optional(),
+    /** Note ids this note is easily confused with; they are introduced at least 7 days apart and never shown the same day. */
+    confusable_with: z.array(noteId).optional(),
   })
   .catchall(z.unknown());
+
+export const EXAMPLE_SOURCES = ['reading', 'open-library', 'google-books', 'gutenberg', 'crafted'] as const;
+
+/** Schema 1 examples are plain strings; schema 2 also accepts objects with a stable id and provenance. */
+const ExampleInput = z.union([
+  z.string().min(1),
+  z
+    .object({
+      id: z.string().regex(/^[a-z0-9_-]+$/, 'example ids are lowercase letters, digits, _ and -'),
+      text: z.string().min(1),
+      /** Where the sentence comes from; crafted means written for the card. */
+      via: z.enum(EXAMPLE_SOURCES).optional(),
+      /** When the quotation was last checked against its source, YYYY-MM-DD. */
+      checked: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+      /** Book and author, or a link, for quotations. */
+      source: z.string().optional(),
+    })
+    .catchall(z.unknown()),
+]);
+export type ExampleIn = z.input<typeof ExampleInput>;
+export interface Example {
+  id: string;
+  text: string;
+  via?: (typeof EXAMPLE_SOURCES)[number];
+  checked?: string;
+  source?: string;
+  [k: string]: unknown;
+}
+
+/** Default id of the i-th string example (0-based), so schema 1 notes get stable ids too. */
+export const defaultExampleId = (i: number) => `ex${i + 1}`;
+
+const ExamplesSchema = z
+  .array(ExampleInput)
+  .default([])
+  .transform((list): Example[] => list.map((e, i) => (typeof e === 'string' ? { id: defaultExampleId(i), text: e } : (e as Example))));
 
 export const NoteSchema = z
   .object({
     id: noteId,
     /** Unknown types are accepted and shown with the plain front/back layout. */
-    type: z.string().min(1),
+    type: z
+      .string()
+      .min(1)
+      .transform((t) => (t === 'vocab_nuance' ? 'nuance' : t)),
     tags: z.array(tag).default([]),
     fields: FieldsSchema,
-    examples: z.array(z.string().min(1)).default([]),
+    examples: ExamplesSchema,
     suspended: z.boolean().default(false),
     created: isoDate,
     updated: isoDate,
@@ -89,19 +136,33 @@ export const NoteSchema = z
         ctx.addIssue({ code: 'custom', path: ['examples'], message: `${note.type} notes need at least one example` });
       }
       note.examples.forEach((ex, i) => {
-        if (!/\{\{c\d+::/.test(ex)) {
+        if (!/\{\{c\d+::/.test(ex.text)) {
           ctx.addIssue({ code: 'custom', path: ['examples', i], message: 'example has no {{c1::...}} cloze' });
         }
       });
     }
+    const ids = new Set<string>();
+    note.examples.forEach((ex, i) => {
+      if (ids.has(ex.id)) ctx.addIssue({ code: 'custom', path: ['examples', i, 'id'], message: `duplicate example id ${ex.id}` });
+      ids.add(ex.id);
+    });
   });
 
 export const DeckInfoSchema = z.object({
-  id: z.string().regex(/^[a-z0-9-]+$/, 'deck ids are lowercase words joined by -'),
+  /** The file's path without decks/ and .json: vocabulary (decks/vocabulary/_deck.json or decks/vocabulary.json), vocabulary/verbs. */
+  id: deckId,
   name: z.string().min(1),
   description: z.string().optional(),
-  newPerDay: z.number().int().min(0).default(6),
-  reviewsPerDay: z.number().int().min(0).default(200),
+  /** New-card share level for a top deck: 1 gets 40% of the daily new cards, 2 30%, 3 20%, 4 10%. */
+  priority: z.number().int().min(1).max(4).optional(),
+  /** Vignette for a top deck, badge glyph for a subdeck (names from the app's art set). */
+  art: z.string().optional(),
+  badge: z.string().optional(),
+  /** Position among its siblings; lower first. */
+  order: z.number().int().optional(),
+  /** Caps on this deck's daily cards; the global daily limit is shared out by priority. */
+  newPerDay: z.number().int().min(0).optional(),
+  reviewsPerDay: z.number().int().min(0).optional(),
   /** "type" lets cloze cards be answered by typing; default is flip and self-grade. */
   answerMode: z.enum(['flip', 'type']).default('flip'),
 });
@@ -110,15 +171,21 @@ export const DeckFileSchema = z
   .object({
     schema: z.number().int(),
     deck: DeckInfoSchema,
-    notes: z.array(NoteSchema),
+    /** A deck's _deck.json has no notes. */
+    notes: z.array(NoteSchema).default([]),
+    /** Card id moves (old id to new id), applied before replaying reviews so history carries over. */
+    aliases: z.record(z.string(), z.string()).optional(),
   })
   .superRefine((file, ctx) => {
-    if (file.schema !== SUPPORTED_SCHEMA) {
+    if (!(SUPPORTED_SCHEMAS as readonly number[]).includes(file.schema)) {
       ctx.addIssue({
         code: 'custom',
         path: ['schema'],
-        message: `unsupported schema version ${file.schema}; this app reads version ${SUPPORTED_SCHEMA}`,
+        message: `unsupported schema version ${file.schema}; this app reads versions ${SUPPORTED_SCHEMAS.join(' and ')}`,
       });
+    }
+    if (file.schema === 1 && file.deck.id.includes('/')) {
+      ctx.addIssue({ code: 'custom', path: ['deck', 'id'], message: 'subdecks need schema 2' });
     }
     const seen = new Set<string>();
     file.notes.forEach((n, i) => {
@@ -139,6 +206,8 @@ export const ReviewLineSchema = z.object({
   rating: z.number().int().min(1).max(4),
   ms: z.number().int().min(0),
   example: z.number().int().min(0),
+  /** Stable id of the example shown (schema 2); `example` stays the index for older readers. */
+  exampleId: z.string().optional(),
   mode: z.enum(['srs', 'cram']),
   device: z.string().min(1),
   app: z.string(),
@@ -173,8 +242,15 @@ export const SettingsSchema = z.object({
   textScale: z.number().min(0.85).max(1.4).default(1),
   companion: z.enum(['lively', 'calm', 'off']).default('lively'),
   welcomed: z.boolean().default(false),
-  /** Per-device overrides of the deck file's daily limits. */
-  limits: z.record(z.string(), z.object({ newPerDay: z.number().int().min(0), reviewsPerDay: z.number().int().min(0) })).default({}),
+  /** New cards a day across the whole library, shared out by deck priority. */
+  newPerDay: z.number().int().min(0).max(200).default(15),
+  /** Typed cards (rewrites) have their own budget: new a day, and reviews a day. */
+  typedNewPerDay: z.number().int().min(0).max(50).default(3),
+  typedReviewsPerDay: z.number().int().min(0).max(500).default(20),
+  /** Per-device caps on a deck's daily cards, by deck id; 0 new pauses a deck. */
+  limits: z
+    .record(z.string(), z.object({ newPerDay: z.number().int().min(0).optional(), reviewsPerDay: z.number().int().min(0).optional() }))
+    .default({}),
 });
 export type Settings = z.infer<typeof SettingsSchema>;
 

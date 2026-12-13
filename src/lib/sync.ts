@@ -27,8 +27,18 @@ export interface SyncMeta {
 
 export const emptyMeta = (): SyncMeta => ({ blobs: {}, problems: {} });
 
-const DECK_RE = /^decks\/[^/]+\.json$/;
+/** decks/<id>.json, decks/<deck>/_deck.json (deck info) and decks/<deck>/<subdeck>.json. */
+const DECK_RE = /^decks\/(?:[^/]+\/)?[^/]+\.json$/;
 const REVIEW_RE = /^reviews\/[^/]+\/\d{4}-\d{2}\.jsonl$/;
+
+/** The deck id a deck file's path implies: the path is the id. */
+export function deckIdForPath(path: string): string | null {
+  const m = path.match(/^decks\/(?:([^/]+)\/)?([^/]+)\.json$/);
+  if (!m) return null;
+  const [, folder, name] = m;
+  if (!folder) return name!;
+  return name === '_deck' ? folder : `${folder}/${name}`;
+}
 
 export function lineId(l: LogLine): string {
   return 'type' in l ? (l.id ?? `u_${l.target}`) : l.id;
@@ -103,8 +113,10 @@ export async function pull(api: GitHubApi, store: SyncStore): Promise<PullResult
         continue;
       }
       const p = parseDeckFile(data);
-      if (!p.ok) {
-        problems[e.path] = p.error;
+      const expected = deckIdForPath(e.path);
+      const error = !p.ok ? p.error : p.value.deck.id !== expected ? `deck.id is "${p.value.deck.id}" but this path needs "${expected}"` : null;
+      if (error || !p.ok) {
+        problems[e.path] = error ?? 'invalid';
         if (meta.blobs[e.path]) blobs[e.path] = meta.blobs[e.path]!;
         continue;
       }

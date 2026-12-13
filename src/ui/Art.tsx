@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
+import { catalogArt, catalogBadge } from '../lib/catalog';
 import { BADGES, ICONS, LOGO, RAVEN, SEALS, VIGNETTES } from './art';
 
 export type IconName = keyof typeof ICONS;
@@ -72,14 +73,31 @@ export function Raven({ mood, size = 64, label, stepKey }: { mood: Mood; size?: 
   );
 }
 
-/** Pick a deck's vignette from its id or name until decks carry their own art (phase 4a). */
-export function artFor(id: string, name = ''): VignetteKind {
+const isVignette = (k: string | undefined): k is VignetteKind => !!k && k in VIGNETTES;
+const isBadge = (k: string | undefined): k is BadgeKind => !!k && k in BADGES;
+
+/** A deck's vignette: the art its file names, else the planned library's, else a guess from its id and name. */
+export function artFor(id: string, name = '', art?: string): VignetteKind {
+  if (isVignette(art)) return art;
+  const planned = catalogArt(id);
+  if (isVignette(planned)) return planned;
   const s = `${id} ${name}`.toLowerCase();
   if (/phrasal/.test(s)) return 'phrasal';
   if (/idiom|proverb|expression/.test(s)) return 'idioms';
   if (/colloc/.test(s)) return 'collocations';
+  if (/archaic|high register/.test(s)) return 'archaic';
+  if (/punctu/.test(s)) return 'punctuation';
+  if (/rhetoric|style/.test(s)) return 'rhetoric';
+  if (/rewrite|workshop/.test(s)) return 'rewrite';
   if (/grammar|preposition|tense|article/.test(s)) return 'grammar';
   if (/spanish|trap|calque|false/.test(s)) return 'traps';
-  if (/usage|confus|register|style|rewrite|punctu/.test(s)) return 'usage';
+  if (/usage|confus|register/.test(s)) return 'usage';
   return 'vocabulary';
+}
+
+/** A subdeck's badge glyph: the file's, else the planned library's; none when unknown. */
+export function badgeFor(id: string, badge?: string): BadgeKind | undefined {
+  if (isBadge(badge)) return badge;
+  const planned = catalogBadge(id);
+  return isBadge(planned) ? planned : undefined;
 }

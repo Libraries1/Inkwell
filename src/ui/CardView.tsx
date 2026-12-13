@@ -5,6 +5,7 @@ import type { Note } from '../lib/schema';
 import { Icon } from './Art';
 
 const TYPE_LABEL: Record<string, string> = {
+  nuance: 'Word choice',
   vocab_nuance: 'Word choice',
   semantic_calque: 'Spanish trap',
   collocation: 'Collocation',
@@ -129,8 +130,8 @@ export function NoteDetails({ note, exampleIdx, onPlay }: { note: Note; exampleI
       {others.length > 0 && (
         <Field k="More examples">
           <ul class="examples">
-            {others.map(({ e, i }) => (
-              <li key={i}>{fillCloze(e)}</li>
+            {others.map(({ e }) => (
+              <li key={e.id}>{fillCloze(e.text)}</li>
             ))}
           </ul>
         </Field>
@@ -154,7 +155,7 @@ export function CardView({ card, note, exampleIdx, revealed, onPlay, typed }: Ca
     return null; // Rendered by RewriteCard in Study.
   }
   if (card.template === 'basic') {
-    const front = (note.fields.front as string | undefined) ?? note.fields.headword ?? fillCloze(note.examples[0] ?? note.id);
+    const front = (note.fields.front as string | undefined) ?? note.fields.headword ?? fillCloze(note.examples[0]?.text ?? note.id);
     return (
       <div>
         <div class="row">
@@ -170,7 +171,7 @@ export function CardView({ card, note, exampleIdx, revealed, onPlay, typed }: Ca
       </div>
     );
   }
-  const src = note.examples[exampleIdx] ?? note.examples[0] ?? '';
+  const src = note.examples[exampleIdx]?.text ?? note.examples[0]?.text ?? '';
   return (
     <div>
       <div class="row">

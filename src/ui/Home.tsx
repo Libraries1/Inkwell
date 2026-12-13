@@ -8,7 +8,7 @@ import { TabBar } from './TabBar';
 
 let waved = false; // the raven waves once per visit
 
-function Counts({ n, l, r }: { n: number; l: number; r: number }) {
+export function Counts({ n, l, r }: { n: number; l: number; r: number }) {
   const c = (v: number, cls: string, name: string) => (
     <span class={`${cls} ${v ? '' : 'zero'}`} aria-label={`${v} ${name}`}>
       <i />
@@ -111,7 +111,7 @@ export function Home({ derived, problems, settings, streak, path, go, persisted,
         {total > 0 && <span class="num">{total}</span>}
       </button>
 
-      {derived.decks.length === 0 ? (
+      {derived.groups.length === 0 ? (
         <div class="empty">
           {showRaven && <Raven mood="thinking" size={96} />}
           <h2>An empty shelf</h2>
@@ -123,19 +123,28 @@ export function Home({ derived, problems, settings, streak, path, go, persisted,
       ) : (
         <>
           <div class="section-head">
-            <span class="label">Library · {plural(derived.decks.length, 'deck')}</span>
+            <span class="label">Library · {plural(derived.groups.length, 'deck')}</span>
             <span class="legend">New · Learning · Due</span>
           </div>
           <ul class="tiles">
-            {derived.decks.map((d) => (
-              <li key={d.deck.deck.id}>
-                <button class="tile grain" onClick={() => go(`/study/${d.deck.deck.id}`)} aria-label={`Study ${d.deck.deck.name}`}>
-                  <Vignette kind={artFor(d.deck.deck.id, d.deck.deck.name)} size={64} />
-                  <span class="name">{d.deck.deck.name}</span>
-                  <Counts n={d.queue.counts.new} l={d.queue.counts.learning} r={d.queue.counts.review} />
-                </button>
-              </li>
-            ))}
+            {derived.groups.map((g) => {
+              const info = g.group.info;
+              const subs = g.leaves.filter((l) => l.id !== g.id).length;
+              return (
+                <li key={g.id}>
+                  <button
+                    class="tile grain"
+                    onClick={() => go(g.group.nested ? `/deck/${g.id}` : `/study/${g.id}`)}
+                    aria-label={g.group.nested ? `Open ${info.name}, ${plural(subs, 'subdeck')}` : `Study ${info.name}`}
+                  >
+                    <Vignette kind={artFor(g.id, info.name, info.art)} size={64} />
+                    <span class="name">{info.name}</span>
+                    {g.group.nested && <span class="sub">{plural(subs, 'subdeck')}</span>}
+                    <Counts n={g.counts.new} l={g.counts.learning} r={g.counts.review} />
+                  </button>
+                </li>
+              );
+            })}
           </ul>
         </>
       )}

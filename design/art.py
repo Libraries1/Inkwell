@@ -84,6 +84,37 @@ def motif(kind, ink, accent, paper):
                 f'<circle cx="41" cy="53" r="4.5" fill="{paper}" {S}/>'
                 f'<path d="{gear_path(61, 36, 10, 7.5, 7, 0.2)}" fill="{paper}" {S}/>'
                 f'<circle cx="61" cy="36" r="2.8" fill="{accent}"/>')
+    if kind == "archaic":  # a crown beside a candle
+        return (f'<ellipse cx="65" cy="72" rx="9" ry="3" fill="{paper}" {S}/>'
+                f'<rect x="60" y="45" width="10" height="26" rx="1.5" fill="{paper}" {S}/>'
+                f'<path d="M65 45 L65 42" {S}/>'
+                f'<path d="M65 28 C61 33 61 38 65 41 C69 38 69 33 65 28Z" fill="{accent}" {S}/>'
+                f'<path d="M22 66 L20 44 L29 52 L36 38 L43 52 L52 44 L50 66Z" fill="{accent}" {S}/>'
+                f'<path d="M21 66 H51" {S}/>'
+                f'<circle cx="36" cy="59" r="2.6" fill="{paper}" {S}/>'
+                f'<circle cx="20" cy="44" r="1.8" fill="{ink}"/><circle cx="36" cy="38" r="1.8" fill="{ink}"/><circle cx="52" cy="44" r="1.8" fill="{ink}"/>')
+    if kind == "punctuation":  # a raven writing a comma
+        return (f'<path d="M27 72 Q48 70 71 73" stroke="{ink}" stroke-width="1.6" stroke-linecap="round" fill="none" opacity="0.6"/>'
+                f'<circle cx="35" cy="56" r="6.5" fill="{accent}" {S}/>'
+                f'<path d="M41 57 Q42 66 32 71" fill="none" stroke="{accent}" stroke-width="5" stroke-linecap="round"/>'
+                f'<path d="M50 63 Q48 46 58 37 Q63 33 68 35 Q74 37 73 44 Q72 52 66 58 Q61 63 50 63Z" fill="{ink}" {S}/>'
+                f'<path d="M66 37 Q72 30 76 31 L70 39" fill="{ink}" {S}/>'
+                f'<path d="M68 35 L78 33 L70 40Z" fill="{accent}" {S}/>'
+                f'<circle cx="67" cy="40" r="1.6" fill="{paper}"/>'
+                f'<path d="M55 48 Q60 52 64 50" stroke="{paper}" stroke-width="1.6" stroke-linecap="round" fill="none" opacity="0.7"/>'
+                f'<path d="M52 63 L49 70 M57 62 L56 69" {S}/>')
+    if kind == "rhetoric":  # a lyre
+        return (f'<path d="M34 30 C24 34 26 50 34 56 L36 70 H60 L62 56 C70 50 72 34 62 30" fill="none" {S}/>'
+                f'<path d="M34 30 C30 26 31 22 35 22 M62 30 C66 26 65 22 61 22" fill="none" {S}/>'
+                f'<path d="M30 36 H66" stroke="{ink}" stroke-width="3" stroke-linecap="round"/>'
+                f'<path d="M42 36 V66 M46 36 V66 M50 36 V66 M54 36 V66" stroke="{accent}" stroke-width="1.6" stroke-linecap="round"/>'
+                f'<path d="M36 66 H60 V72 H36Z" fill="{accent}" {S}/>')
+    if kind == "rewrite":  # an anvil with a quill on it
+        return (f'<path d="M24 50 H66 C66 56 61 58 56 58 L58 66 H64 V72 H34 V66 H40 L42 58 C33 58 26 56 24 50Z" fill="{accent}" {S}/>'
+                f'<path d="M66 50 L74 48 L66 54" fill="{accent}" {S}/>'
+                f'<path d="M30 48 C38 34 52 26 70 22 C66 32 56 40 40 46Z" fill="{paper}" {S}/>'
+                f'<path d="M31 47 L66 25" stroke="{ink}" stroke-width="1.6" stroke-linecap="round"/>'
+                f'<path d="M50 36 L56 37 M58 30 L63 30.5" stroke="{ink}" stroke-width="1.4" stroke-linecap="round" opacity="0.7"/>')
     raise KeyError(kind)
 
 def vignette(kind, ink, accent, paper, size=96, tint=0.1):
@@ -101,7 +132,10 @@ def badge_glyph(kind, c):
         "linking": f'<rect x="2.5" y="7" width="9" height="6" rx="3" {S}/><rect x="8.5" y="7" width="9" height="6" rx="3" {S}/>',
         "formation": f'<rect x="2.5" y="8" width="7.5" height="8.5" rx="1.2" {S}/><rect x="10" y="3.5" width="7.5" height="8.5" rx="1.2" {S}/><path d="M4.6 14.5 L6.2 10 L7.9 14.5 M5.2 13 H7.3" {S}/><path d="M12.5 5.5 V10 M12.5 8.3 Q15.5 6.6 15.2 9.2 Q14.8 10.6 12.5 10" {S}/>',
         "period": f'<path d="M10 3 L16 5.5 V10 Q16 15 10 17.5 Q4 15 4 10 V5.5Z" {S}/><path d="M10 6 V14 M6.8 9.5 H13.2" {S}/>',
-    }[kind]
+    }.get(kind)
+    if g is None:
+        import badges
+        g = badges.glyphs(c)[kind]
     return f'<svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true">{g}</svg>'
 
 # UI icons, 24 grid, 1.5 stroke, rounded ends.

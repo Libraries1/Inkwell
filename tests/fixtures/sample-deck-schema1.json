@@ -1,0 +1,421 @@
+{
+  "schema": 1,
+  "deck": {
+    "id": "sample",
+    "name": "Sample deck",
+    "description": "Twenty notes, one or more of every note type, to try the app before your own decks arrive.",
+    "newPerDay": 6,
+    "reviewsPerDay": 200,
+    "answerMode": "flip"
+  },
+  "notes": [
+    {
+      "id": "n_clamber",
+      "type": "vocab_nuance",
+      "tags": ["pos:verb", "register:literary", "topic:movement"],
+      "fields": {
+        "headword": "clamber",
+        "definition": "to climb awkwardly, using hands and feet",
+        "scale": ["climb", "scramble", "clamber", "crawl"],
+        "register": "literary",
+        "trap": "Not every 'escalar' is 'climb': through a window you climb, clamber or slip."
+      },
+      "examples": [
+        "She {{c1::clambered}} over the broken wall, cursing the moss under her palms.",
+        "The boy {{c1::clambered}} onto the cart, all elbows and knees.",
+        "\"Stop {{c1::clambering}} on the shelves,\" the librarian hissed, \"before you bring the whole row down.\"",
+        "He {{c1::clambered}} through the window and landed in the straw with a grunt."
+      ],
+      "suspended": false,
+      "created": "2026-12-12",
+      "updated": "2026-12-12"
+    },
+    {
+      "id": "n_peer",
+      "type": "vocab_nuance",
+      "tags": ["pos:verb", "register:neutral", "topic:sight"],
+      "fields": {
+        "headword": "peer",
+        "definition": "to look closely and with effort, because something is hard to see",
+        "scale": ["glance", "look", "peer", "stare", "glare"],
+        "register": "neutral",
+        "trap": "'Mirar fijamente' is 'stare'; when you squint to make something out, it's 'peer'."
+      },
+      "examples": [
+        "The old guard {{c1::peered}} into the fog, one hand on his spear.",
+        "She {{c1::peered}} at the runes, tracing the faded lines with a fingertip.",
+        "\"What are you {{c1::peering}} at?\" Kael asked. \"There's nothing down that well.\"",
+        "Mira {{c1::peered}} over the edge of the cliff and immediately regretted it."
+      ],
+      "suspended": false,
+      "created": "2026-12-12",
+      "updated": "2026-12-12"
+    },
+    {
+      "id": "n_flinch",
+      "type": "vocab_nuance",
+      "tags": ["pos:verb", "register:neutral", "topic:body"],
+      "fields": {
+        "headword": "flinch",
+        "definition": "to make a quick, small movement away from pain, danger or something unpleasant",
+        "scale": ["twitch", "flinch", "wince", "recoil", "cower"],
+        "register": "neutral",
+        "trap": "'Encogerse' can be 'flinch', 'wince' or 'shrink back'; flinch is the fast, involuntary one."
+      },
+      "examples": [
+        "He didn't {{c1::flinch}} when the blade stopped an inch from his throat.",
+        "She {{c1::flinched}} at the sound of the door slamming below.",
+        "\"You {{c1::flinched}},\" the sword master said. \"Again. Eyes open this time.\"",
+        "The healer pressed the salve into the wound, and Tomas {{c1::flinched::moved back fast}} despite himself."
+      ],
+      "suspended": false,
+      "created": "2026-12-12",
+      "updated": "2026-12-12"
+    },
+    {
+      "id": "n_albeit",
+      "type": "vocab_nuance",
+      "tags": ["pos:conjunction", "register:formal"],
+      "fields": {
+        "headword": "albeit",
+        "definition": "although; used before an adjective, adverb or short phrase, not a full clause",
+        "scale": ["but", "though", "although", "albeit"],
+        "register": "formal",
+        "trap": "Use it before a short phrase ('albeit slowly'), not a full clause ('albeit he was slow' is wrong)."
+      },
+      "examples": [
+        "The bridge held, {{c1::albeit}} with a groan that made everyone hurry.",
+        "It was a victory, {{c1::albeit}} a costly one.",
+        "\"He agreed,\" the steward said, \"{{c1::albeit}} with very bad grace.\"",
+        "The spell worked, {{c1::albeit}} more slowly than the old books promised."
+      ],
+      "suspended": false,
+      "created": "2026-12-12",
+      "updated": "2026-12-12"
+    },
+    {
+      "id": "n_climb_into",
+      "type": "semantic_calque",
+      "tags": ["pos:verb", "topic:movement", "trap:calque"],
+      "fields": {
+        "headword": "get into / climb into (a vehicle)",
+        "wrong": "She climbed to the carriage.",
+        "native": "She climbed into the carriage. / She got into the carriage.",
+        "concept": "English marks the destination with into/onto; 'climb' alone means going up, not entering.",
+        "trap": "'Subir al carruaje' is not 'climb to the carriage': you get into a carriage or car, onto a horse, a cart or a bus."
+      },
+      "examples": [
+        "She {{c1::climbed into}} the carriage and pulled the curtain shut.",
+        "\"{{c1::Get in}},\" he snapped, holding the coach door open. \"Now.\"",
+        "The knight {{c1::swung up onto}} his horse without touching the stirrup.",
+        "We {{c1::got onto}} the last wagon just as it lurched forward."
+      ],
+      "suspended": false,
+      "created": "2026-12-12",
+      "updated": "2026-12-12"
+    },
+    {
+      "id": "n_actually",
+      "type": "semantic_calque",
+      "tags": ["pos:adverb", "trap:false_friend"],
+      "fields": {
+        "headword": "currently / at the moment",
+        "wrong": "Actually, the guild has forty members.",
+        "native": "Currently, the guild has forty members.",
+        "concept": "'Actually' means 'in fact' and often corrects or surprises; it never means 'now'.",
+        "trap": "'Actualmente' = currently, at the moment, these days. 'Actually' = en realidad."
+      },
+      "examples": [
+        "The guild {{c1::currently}} has forty members, half of them apprentices.",
+        "\"Where is he {{c1::at the moment}}?\" \"Asleep, if he has any sense.\"",
+        "{{c1::These days}}, few travelers take the mountain road at all.",
+        "The relic is {{c1::currently}} kept in the vault beneath the temple."
+      ],
+      "suspended": false,
+      "created": "2026-12-12",
+      "updated": "2026-12-12"
+    },
+    {
+      "id": "n_assist",
+      "type": "semantic_calque",
+      "tags": ["pos:verb", "trap:false_friend"],
+      "fields": {
+        "headword": "attend",
+        "wrong": "Every noble assisted the coronation.",
+        "native": "Every noble attended the coronation.",
+        "concept": "'Assist' means 'help'. To be present at an event is 'attend' (no preposition).",
+        "trap": "'Asistir a' una reunión = attend a meeting. 'Assist' = ayudar."
+      },
+      "examples": [
+        "Every noble in the realm {{c1::attended}} the coronation, willing or not.",
+        "\"Will you {{c1::attend}} the council tonight?\" \"I wouldn't miss it.\"",
+        "Only three students {{c1::attended}} the lecture on binding circles.",
+        "She had never {{c1::attended}} a royal funeral before, and the silence unnerved her."
+      ],
+      "suspended": false,
+      "created": "2026-12-12",
+      "updated": "2026-12-12"
+    },
+    {
+      "id": "n_carpet",
+      "type": "semantic_calque",
+      "tags": ["pos:noun", "trap:false_friend"],
+      "fields": {
+        "headword": "folder",
+        "wrong": "He slid the letters into a carpet.",
+        "native": "He slid the letters into a folder.",
+        "concept": "A 'carpet' covers a floor. Papers go in a folder (UK also 'file').",
+        "trap": "'Carpeta' = folder. 'Carpet' = alfombra o moqueta."
+      },
+      "examples": [
+        "He slid the stolen letters into a leather {{c1::folder}} and tied it shut.",
+        "\"The reports are in the blue {{c1::folder}},\" the clerk said, not looking up.",
+        "Her desk was buried under {{c1::folders}} of unpaid tithes.",
+        "The spy kept every map in a single, battered {{c1::folder}}."
+      ],
+      "suspended": false,
+      "created": "2026-12-12",
+      "updated": "2026-12-12"
+    },
+    {
+      "id": "n_hold_grudge",
+      "type": "collocation",
+      "tags": ["pos:verb_phrase", "strength:common"],
+      "fields": {
+        "headword": "hold a grudge",
+        "partners": ["hold a grudge", "bear a grudge", "nurse a grudge"],
+        "avoid": ["have a grudge against (weak)", "keep a rancor"],
+        "strength": "common; 'nurse' and 'bear' are more literary"
+      },
+      "examples": [
+        "Dwarves {{c1::hold}} a grudge longer than they hold their ale.",
+        "\"You still {{c1::hold}} a grudge over that duel?\" \"It was my best sword.\"",
+        "She had {{c1::nursed::literary verb}} the grudge for twenty years, feeding it like a fire.",
+        "The old king {{c1::bore}} no grudge against the rebels, or so he claimed."
+      ],
+      "suspended": false,
+      "created": "2026-12-12",
+      "updated": "2026-12-12"
+    },
+    {
+      "id": "n_heavy_rain",
+      "type": "collocation",
+      "tags": ["pos:adjective_noun", "strength:common", "topic:weather"],
+      "fields": {
+        "headword": "heavy rain",
+        "partners": ["heavy rain", "driving rain", "pouring rain", "torrential rain"],
+        "avoid": ["strong rain", "big rain", "fat rain"],
+        "strength": "common"
+      },
+      "examples": [
+        "The army marched for three days through {{c1::heavy}} rain.",
+        "\"In this {{c1::pouring}} rain? You'll drown before you reach the gate.\"",
+        "{{c1::Driving}} rain lashed the tower windows all night.",
+        "The road washed out after a week of {{c1::torrential}} rain."
+      ],
+      "suspended": false,
+      "created": "2026-12-12",
+      "updated": "2026-12-12"
+    },
+    {
+      "id": "n_cast_shadow",
+      "type": "collocation",
+      "tags": ["pos:verb_noun", "strength:literary"],
+      "fields": {
+        "headword": "cast a shadow",
+        "partners": ["cast a shadow", "throw a shadow", "cast a pall over"],
+        "avoid": ["make a shadow", "do a shadow"],
+        "strength": "literary; also figurative ('cast a shadow over the feast')"
+      },
+      "examples": [
+        "The dragon's wings {{c1::cast}} a shadow over the entire valley.",
+        "The torch {{c1::cast}} long shadows across the crypt walls.",
+        "\"His death will {{c1::cast}} a shadow over the wedding,\" the queen said quietly.",
+        "The news {{c1::cast}} a pall over the feast, and the music died away."
+      ],
+      "suspended": false,
+      "created": "2026-12-12",
+      "updated": "2026-12-12"
+    },
+    {
+      "id": "n_brush_off",
+      "type": "phrasal_verb",
+      "tags": ["pos:phrasal_verb", "particle:off", "register:neutral"],
+      "fields": {
+        "headword": "brush off",
+        "definition": "to dismiss something or someone as unimportant",
+        "particle": "OFF",
+        "logic": "OFF = removal: you sweep the thing away like dust from your sleeve.",
+        "register": "neutral to informal",
+        "formal": "dismiss"
+      },
+      "examples": [
+        "She {{c1::brushed off}} the warning with a laugh.",
+        "\"Don't {{c1::brush}} me {{c1::off}},\" he said. \"I saw something in the woods.\"",
+        "The captain {{c1::brushed off}} his wound as a scratch, then fainted.",
+        "Every question about the missing gold was {{c1::brushed off}} by the treasurer."
+      ],
+      "suspended": false,
+      "created": "2026-12-12",
+      "updated": "2026-12-12"
+    },
+    {
+      "id": "n_put_up_with",
+      "type": "phrasal_verb",
+      "tags": ["pos:phrasal_verb", "particle:up", "register:informal"],
+      "fields": {
+        "headword": "put up with",
+        "definition": "to accept or tolerate something unpleasant without complaining",
+        "particle": "UP + WITH",
+        "logic": "You hold the burden up and carry it along WITH you.",
+        "register": "informal to neutral",
+        "formal": "tolerate, endure"
+      },
+      "examples": [
+        "I can't {{c1::put up with}} his boasting for another night.",
+        "\"How do you {{c1::put up with}} the smell?\" \"You stop noticing after a year.\"",
+        "The villagers had {{c1::put up with}} the baron's taxes for far too long.",
+        "She {{c1::put up with}} the cold because the view from the tower was worth it."
+      ],
+      "suspended": false,
+      "created": "2026-12-12",
+      "updated": "2026-12-12"
+    },
+    {
+      "id": "n_look_in_on",
+      "type": "phrasal_verb",
+      "tags": ["pos:phrasal_verb", "particle:in", "register:neutral"],
+      "fields": {
+        "headword": "look in on",
+        "definition": "to make a short visit to check that someone is all right",
+        "particle": "IN + ON",
+        "logic": "IN = into the room for a moment; ON = the person you are checking.",
+        "register": "neutral",
+        "formal": "check on, visit briefly"
+      },
+      "examples": [
+        "Could you {{c1::look in on}} my mother while I'm at the front?",
+        "\"I'll {{c1::look in on}} the prisoner before dawn,\" the jailer said.",
+        "The healer {{c1::looked in on}} the wounded twice a night.",
+        "She {{c1::looked in on}} the sleeping twins and quietly closed the door."
+      ],
+      "suspended": false,
+      "created": "2026-12-12",
+      "updated": "2026-12-12"
+    },
+    {
+      "id": "n_bite_the_bullet",
+      "type": "idiom",
+      "tags": ["pos:idiom", "register:informal", "use:dialogue"],
+      "fields": {
+        "headword": "bite the bullet",
+        "meaning": "to make yourself do something unpleasant that you have been avoiding",
+        "register": "informal; modern, so avoid it in a medieval narrator's voice",
+        "use": "dialogue in modern or casual voices; rare in high-fantasy narration"
+      },
+      "examples": [
+        "\"We'll have to {{c1::bite the bullet}} and tell the guildmaster ourselves.\"",
+        "He finally {{c1::bit the bullet}} and asked for a loan.",
+        "\"Just {{c1::bite the bullet}},\" Sera said. \"The longer you wait, the worse it gets.\""
+      ],
+      "suspended": false,
+      "created": "2026-12-12",
+      "updated": "2026-12-12"
+    },
+    {
+      "id": "n_at_wits_end",
+      "type": "idiom",
+      "tags": ["pos:idiom", "register:neutral", "use:narration"],
+      "fields": {
+        "headword": "at your wits' end",
+        "meaning": "so worried or frustrated that you do not know what to do next",
+        "register": "neutral; works in old and modern voices",
+        "use": "narration and dialogue"
+      },
+      "examples": [
+        "After three nights without word from the scouts, the general was {{c1::at his wits' end}}.",
+        "\"I'm {{c1::at my wits' end}} with that boy,\" the cook said, waving a ladle.",
+        "Lost in the mines, with the last torch guttering, they were {{c1::at their wits' end}}."
+      ],
+      "suspended": false,
+      "created": "2026-12-12",
+      "updated": "2026-12-12"
+    },
+    {
+      "id": "n_lest",
+      "type": "grammar_rule",
+      "tags": ["pos:conjunction", "register:archaic", "grammar:subjunctive"],
+      "fields": {
+        "headword": "lest",
+        "form": "lest + subject + (should) + base verb",
+        "rule": "'Lest' means 'so that ... not' or 'for fear that'; the verb after it is a bare subjunctive or 'should'.",
+        "contrast": ["Speak softly, lest the guards hear you.", "Speak softly so that the guards don't hear you."]
+      },
+      "examples": [
+        "Speak softly, {{c1::lest}} the guards {{c2::hear}} you.",
+        "She bound the book in iron {{c1::lest}} anyone {{c2::read}} it by accident.",
+        "\"Keep the fire low,\" the ranger warned, \"{{c1::lest}} it {{c2::draw}} the wolves.\"",
+        "He wrote the spell down, {{c1::lest}} he {{c2::should forget}} it in the heat of battle."
+      ],
+      "suspended": false,
+      "created": "2026-12-12",
+      "updated": "2026-12-12"
+    },
+    {
+      "id": "n_article_abstract",
+      "type": "grammar_rule",
+      "tags": ["pos:article", "grammar:articles"],
+      "fields": {
+        "headword": "no article before general abstract nouns",
+        "form": "Ø + abstract noun (in general); the + abstract noun (a specific case)",
+        "rule": "Abstract nouns used in general take no article: 'Fear is a poor guide.' Add 'the' only for a specific one: 'the fear in his eyes'.",
+        "contrast": ["Courage is not the absence of fear.", "The courage she showed that night surprised everyone."]
+      },
+      "examples": [
+        "{{c1::Fear::article or none?}} is a poor guide in the dark.",
+        "\"{{c1::Patience}} wins more wars than steel,\" the old general said.",
+        "She had learned that {{c1::loyalty}} could be bought, but never for long.",
+        "The {{c1::courage}} she showed at the gate surprised everyone, including her."
+      ],
+      "suspended": false,
+      "created": "2026-12-12",
+      "updated": "2026-12-12"
+    },
+    {
+      "id": "n_tense_door",
+      "type": "rewrite",
+      "tags": ["skill:show_dont_tell", "use:narration"],
+      "fields": {
+        "prompt": "He opened the door slowly because he was scared.",
+        "goal": "Show fear without naming it.",
+        "models": [
+          "He eased the door open, holding his breath.",
+          "His hand hovered on the latch for a long moment before he pushed, an inch at a time."
+        ],
+        "why": "A precise verb (eased) and a physical detail (held breath, hesitating hand) carry the fear; 'because he was scared' tells what the reader can already feel."
+      },
+      "examples": [],
+      "suspended": false,
+      "created": "2026-12-12",
+      "updated": "2026-12-12"
+    },
+    {
+      "id": "n_rewrite_went_up",
+      "type": "rewrite",
+      "tags": ["skill:phrasal_verbs", "topic:movement", "use:narration"],
+      "fields": {
+        "prompt": "She went up the stairs very fast and entered the tower room.",
+        "goal": "Use a stronger movement verb and a phrasal verb; drop 'very'.",
+        "models": [
+          "She took the stairs two at a time and burst into the tower room.",
+          "She raced up the stairs and barged into the tower room."
+        ],
+        "why": "'Went up very fast' and 'entered' are calques of 'subió muy rápido' and 'entró'. English prefers one vivid verb plus a particle: race up, burst into, barge into."
+      },
+      "examples": [],
+      "suspended": false,
+      "created": "2026-12-12",
+      "updated": "2026-12-12"
+    }
+  ]
+}
