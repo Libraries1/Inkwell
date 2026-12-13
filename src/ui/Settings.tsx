@@ -2,7 +2,11 @@ import { Fragment } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import type { Settings as S } from '../lib/schema';
 import { groupEnglishVoices, loadVoices, speak, speechSupported, type VoiceGroup } from '../lib/speech';
+import { parseRepo } from '../lib/github';
 import { APP_VERSION, exportAll, importText, removeDeck, type Derived } from '../lib/store';
+import { syncStatus } from '../lib/syncer';
+import { getGitHubSettings, resetSyncMeta, setGitHubSettings } from '../lib/syncstore';
+import { useSyncStatus } from './SyncDot';
 
 interface Props {
   settings: S;
@@ -11,9 +15,109 @@ interface Props {
   refresh: () => Promise<void>;
   go: (p: string) => void;
   persisted: boolean | null;
+  runSync: (push: boolean) => Promise<void>;
 }
 
-export function Settings({ settings, derived, save, refresh, go, persisted }: Props) {
+function defaultRepo(): string {
+  const m = location.hostname.match(/^([a-z0-9-]+)\.github\.io$/i);
+  return m ? `${m[1]}/Inkwell-data` : '';
+}
+
+function GitHubSection({ runSync, deviceId }: { runSync: (push: boolean) => Promise<void>; deviceId: string }) {
+  const status = useSyncStatus();
+  const [repo, setRepo] = useState('');
+  const [branch, setBranch] = useState('main');
+  const [token, setToken] = useState('');
+  const [saved, setSaved] = useState<{ repo: string; branch: string; hasToken: boolean } | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [result, setResult] = useState<{ text: string; error?: boolean } | null>(null);
+
+  useEffect(() => {
+    void getGitHubSettings().then((g) => {
+      setRepo(g?.repo ?? defaultRepo());
+      setBranch(g?.branch ?? 'main');
+      setSaved(g ? { repo: g.repo, branch: g.branch, hasToken: !!g.token } : null);
+    });
+  }, []);
+
+  const run = async (fn: () => Promise<void>) => {
+    setBusy(true);
+    setResult(null);
+    try {
+      await fn();
+      await runSync(true);
+      const s = syncStatus();
+      setResult(s.state === 'error' ? { text: s.message ?? 'Sync failed.', error: true } : s.state === 'offline' ? { text: 'Saved. You are offline; sync will run when you reconnect.' } : { text: 'Connected and synced.' });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const connect = () =>
+    run(async () => {
+      const current = await getGitHubSettings();
+      const t = token.trim() || current?.token || '';
+      if (current && (current.repo !== repo.trim() || current.branch !== branch.trim())) await resetSyncMeta();
+      await setGitHubSettings({ repo: repo.trim(), branch: branch.trim() || 'main', token: t });
+      setToken('');
+      setSaved({ repo: repo.trim(), branch: branch.trim() || 'main', hasToken: !!t });
+    });
+
+  const disconnect = async () => {
+    await setGitHubSettings(null);
+    await resetSyncMeta();
+    setSaved(null);
+    setResult({ text: 'Disconnected. Your decks and reviews stay on this device.' });
+    await runSync(false);
+  };
+
+  const validRepo = parseRepo(repo) !== null;
+  const canSave = validRepo && (token.trim().length > 0 || saved?.hasToken) && !busy;
+
+  return (
+    <section>
+      <h2>GitHub sync</h2>
+      {result && <p class={`hint ${result.error ? 'danger' : 'ok-text'}`}>{result.text}</p>}
+      <label for="repo">Data repository</label>
+      <input id="repo" type="text" autocapitalize="off" spellcheck={false} placeholder="owner/Inkwell-data" value={repo} onInput={(e) => setRepo((e.target as HTMLInputElement).value)} />
+      <label for="branch">Branch</label>
+      <input id="branch" type="text" autocapitalize="off" spellcheck={false} value={branch} onInput={(e) => setBranch((e.target as HTMLInputElement).value)} />
+      <label for="token">Access token</label>
+      <input id="token" type="password" autocomplete="off" placeholder={saved?.hasToken ? 'Saved on this device (paste to replace)' : 'github_pat_…'} value={token} onInput={(e) => setToken((e.target as HTMLInputElement).value)} />
+      <p class="hint">
+        Create a{' '}
+        <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">
+          fine-grained token
+        </a>{' '}
+        with access to only the data repository, permission Contents: read and write, and a 1-year expiry. It stays on this device and is never exported.
+      </p>
+      <div class="inline" style={{ marginTop: 10 }}>
+        <button class="btn primary" disabled={!canSave} onClick={() => void connect()}>
+          {busy ? 'Syncing…' : saved ? 'Save and sync' : 'Connect'}
+        </button>
+        {saved && (
+          <button class="btn" disabled={busy} onClick={() => void run(resetSyncMeta)}>
+            Pull everything again
+          </button>
+        )}
+      </div>
+      {saved && (
+        <>
+          <p class="hint">
+            Status: {status.state === 'error' ? `error: ${status.message ?? ''}` : status.state}
+            {status.pending ? `, ${status.pending} change${status.pending === 1 ? '' : 's'} waiting` : ''}
+            {status.lastSync ? `. Last sync ${new Date(status.lastSync).toLocaleString()}` : ''}. This device writes to reviews/{deviceId}/.
+          </p>
+          <button class="btn wide danger" style={{ marginTop: 10 }} disabled={busy} onClick={() => void disconnect()}>
+            Disconnect this device
+          </button>
+        </>
+      )}
+    </section>
+  );
+}
+
+export function Settings({ settings, derived, save, refresh, go, persisted, runSync }: Props) {
   const [groups, setGroups] = useState<VoiceGroup[]>([]);
   const [msg, setMsg] = useState<{ text: string; error?: boolean } | null>(null);
   const [deviceId, setDeviceId] = useState(settings.deviceId);
@@ -71,6 +175,8 @@ export function Settings({ settings, derived, save, refresh, go, persisted }: Pr
       </div>
 
       {msg && <div class={msg.error ? 'banner' : 'notice'}>{msg.text}</div>}
+
+      <GitHubSection runSync={runSync} deviceId={settings.deviceId} />
 
       <section>
         <h2>Study</h2>
@@ -171,7 +277,7 @@ export function Settings({ settings, derived, save, refresh, go, persisted }: Pr
             Save
           </button>
         </div>
-        <p class="hint">Lowercase letters, digits and dashes. It names this device's review log once sync arrives.</p>
+        <p class="hint">Lowercase letters, digits and dashes. It names this device's folder of review logs on GitHub. Give each device its own id; changing it later starts a new folder.</p>
         {derived.decks.some((d) => d.deck.deck.id === 'sample') && (
           <button class="btn wide danger" style={{ marginTop: 12 }} onClick={() => void removeDeck('sample').then(refresh)}>
             Remove the sample deck

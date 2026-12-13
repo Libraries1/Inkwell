@@ -56,6 +56,8 @@ export async function loadSnapshot(): Promise<Snapshot> {
     else problems.push({ file: `${d.id}.json`, error: p.error });
   }
   decks.sort((a, b) => a.file.deck.name.localeCompare(b.file.deck.name));
+  const meta = (await db.kv.get('syncMeta'))?.value as { problems?: Record<string, string> } | undefined;
+  for (const [file, error] of Object.entries(meta?.problems ?? {})) problems.push({ file, error });
   const log = await db.log.toArray();
   return { decks, log, settings, problems };
 }

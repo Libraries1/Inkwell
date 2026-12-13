@@ -141,3 +141,14 @@ textarea { min-height: 110px; font-family: var(--font); font-size: 1.1rem; resiz
 .danger { color: #ff9b93; }
 input[type='range'] { width: 100%; accent-color: var(--accent); }
 .version { color: var(--muted); font-size: .8rem; text-align: center; margin: 12px 0; }
+
+/* Sync status dot */
+.dot { width: 12px; height: 12px; border-radius: 50%; display: inline-block; background: var(--muted); }
+.dot-synced { background: var(--review); }
+.dot-pending { background: var(--trap); }
+.dot-offline { background: transparent; border: 2px solid var(--muted); }
+.dot-error { background: var(--learn); }
+.dot-syncing { background: var(--accent); animation: pulse 1s ease-in-out infinite alternate; }
+@keyframes pulse { from { opacity: .35; } to { opacity: 1; } }
+.settings input[type='password'] { width: 100%; background: var(--surface); color: var(--text); border: 1px solid var(--line); border-radius: 12px; padding: 12px; font: inherit; }
+.ok-text { color: var(--review); }
