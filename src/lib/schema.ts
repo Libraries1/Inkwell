@@ -167,6 +167,12 @@ export const SettingsSchema = z.object({
   speechRate: z.union([z.literal(0.85), z.literal(1)]).default(1),
   autoPlay: z.boolean().default(false),
   muted: z.boolean().default(false),
+  /** Look and feel (phase 3). */
+  theme: z.enum(['obsidian', 'inkwell', 'candlelight', 'parchment', 'vellum']).default('inkwell'),
+  highContrast: z.boolean().default(false),
+  textScale: z.number().min(0.85).max(1.4).default(1),
+  companion: z.enum(['lively', 'calm', 'off']).default('lively'),
+  welcomed: z.boolean().default(false),
   /** Per-device overrides of the deck file's daily limits. */
   limits: z.record(z.string(), z.object({ newPerDay: z.number().int().min(0), reviewsPerDay: z.number().int().min(0) })).default({}),
 });

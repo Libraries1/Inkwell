@@ -5,6 +5,7 @@ import { formatInterval, makeScheduler, nextCard, previewIntervals } from '../li
 import type { Note, Settings } from '../lib/schema';
 import { speak, stopSpeaking } from '../lib/speech';
 import { mergeQueues, recordReview, undoReview, type Derived } from '../lib/store';
+import { Icon, Raven, type Mood } from './Art';
 import { CardView, typeLabel } from './CardView';
 
 interface Props {
@@ -43,6 +44,9 @@ export function Study({ deckId, derived, settings, refresh, saveSettings, go }: 
   const [history, setHistory] = useState<{ reviewId: string; cardId: string }[]>([]);
   const [reviewed, setReviewed] = useState(0);
   const inputRef = useRef<HTMLInputElement | HTMLTextAreaElement>(null);
+  const [menu, setMenu] = useState(false);
+  const [session, setSession] = useState({ remembered: 0, ms: 0 });
+  const companion = useCompanion(settings.companion);
 
   const f = useMemo(() => makeScheduler(settings.retention), [settings.retention]);
 
@@ -62,6 +66,7 @@ export function Study({ deckId, derived, settings, refresh, saveSettings, go }: 
       setCur({ card, note, example: pickExample(card, prior), shownAt: Date.now() });
       setRevealed(false);
       setTyped('');
+      companion.newCard();
     },
     [derived],
   );
@@ -124,6 +129,8 @@ export function Study({ deckId, derived, settings, refresh, saveSettings, go }: 
         );
         setHistory((h) => [...h, { reviewId: line.id, cardId: cur.card.id }]);
         setReviewed((n) => n + 1);
+        setSession((x) => ({ remembered: x.remembered + (rating > 1 ? 1 : 0), ms: x.ms + Math.min(Date.now() - cur.shownAt, 120000) }));
+        companion.graded(rating);
         await refresh();
         setPending({ avoid: cur.card.id });
       } finally {
@@ -142,6 +149,7 @@ export function Study({ deckId, derived, settings, refresh, saveSettings, go }: 
       await undoReview(last.reviewId);
       setHistory((h) => h.slice(0, -1));
       setReviewed((n) => Math.max(0, n - 1));
+      companion.undone();
       await refresh();
       setPending({ restore: { cardId: last.cardId } });
     } finally {
@@ -182,38 +190,56 @@ export function Study({ deckId, derived, settings, refresh, saveSettings, go }: 
   const toggleRate = () => void saveSettings({ ...settings, speechRate: settings.speechRate === 1 ? 0.85 : 1 });
 
   const c = queue.counts;
-  const kind = cur ? (derived.states.get(cur.card.id) ? (queue.learning.some((x) => x.id === cur.card.id) ? 'l' : 'r') : 'n') : '';
+  const remaining = c.new + c.learning + c.review;
+  const total = reviewed + remaining;
+  const progress = total ? reviewed / total : 1;
+
+  // Swipe down on the card to undo the last grade.
+  const swipe = useRef<{ y: number; top: boolean } | null>(null);
+  const onTouchStart = (e: TouchEvent) => {
+    const el = e.currentTarget as HTMLElement;
+    swipe.current = { y: e.touches[0]?.clientY ?? 0, top: el.scrollTop <= 0 };
+  };
+  const onTouchEnd = (e: TouchEvent) => {
+    const s0 = swipe.current;
+    swipe.current = null;
+    const y = e.changedTouches[0]?.clientY ?? 0;
+    if (s0?.top && y - s0.y > 90 && history.length > 0) void undo();
+  };
 
   return (
-    <div class="screen study">
-      <div class="topbar">
-        <button class="icon-btn" aria-label="Back to decks" onClick={() => go('/')}>
-          ‹
+    <div class="screen study" onPointerDown={companion.poke}>
+      <div class="study-top">
+        <button class="icon-btn" aria-label="End session" onClick={() => go('/')}>
+          <Icon name="close" size={22} />
         </button>
-        <div class="title">{title}</div>
-        <button class="icon-btn" aria-label="Speech speed" title="Speech speed" onClick={toggleRate} style={{ fontSize: '.85rem', fontWeight: 700 }}>
-          {settings.speechRate === 1 ? '1.0×' : '0.85×'}
+        <div class="track-wrap">
+          <div class="track" role="progressbar" aria-label="Session progress" aria-valuemin={0} aria-valuemax={total} aria-valuenow={reviewed}>
+            <div class="fill" style={{ width: `${progress * 100}%` }} />
+            {companion.on && cur && (
+              <span class="perch" style={{ left: `${Math.min(96, Math.max(4, progress * 100))}%` }}>
+                <Raven mood={companion.mood} size={46} stepKey={reviewed} />
+              </span>
+            )}
+          </div>
+          <span class="track-count num" aria-hidden="true">
+            {reviewed}/{total}
+          </span>
+        </div>
+        <button class="icon-btn" aria-label="Card menu: speech speed and audio" onClick={() => setMenu(true)}>
+          <Icon name="more" />
         </button>
-        <button class="icon-btn" aria-label={settings.muted ? 'Unmute' : 'Mute'} title={settings.muted ? 'Unmute auto-play' : 'Mute auto-play'} onClick={toggleMute}>
-          {settings.muted ? '🔇' : '🔊'}
-        </button>
-        <button class="icon-btn" aria-label="Undo" title="Undo (Z)" disabled={history.length === 0 || busy} onClick={() => void undo()}>
-          ↶
-        </button>
-      </div>
-      <div class="counts study-progress" aria-label="Cards left: new, learning, review">
-        <span class={c.new ? 'n' : 'zero'} style={kind === 'n' ? { textDecoration: 'underline' } : undefined}>{c.new}</span>
-        <span class={c.learning ? 'l' : 'zero'} style={kind === 'l' ? { textDecoration: 'underline' } : undefined}>{c.learning}</span>
-        <span class={c.review ? 'r' : 'zero'} style={kind === 'r' ? { textDecoration: 'underline' } : undefined}>{c.review}</span>
-        <span class="spacer" />
-        <span class="zero">{reviewed} done</span>
       </div>
 
       {!cur ? (
-        <Done queue={queue} reviewed={reviewed} go={go} canUndo={history.length > 0} undo={() => void undo()} />
+        <Done queue={queue} reviewed={reviewed} session={session} go={go} canUndo={history.length > 0} undo={() => void undo()} companion={companion.on} />
       ) : (
         <>
-          <div class="card-area" onClick={() => !typeMode && reveal()}>
+          <div class="card-area" onClick={() => !typeMode && reveal()} onTouchStart={onTouchStart} onTouchEnd={onTouchEnd}>
+            <div class="label card-label">
+              {(deckOfCur?.deck.name ?? title) + ' · ' + typeLabel(cur.note.type)}
+              {kindLabel(derived, queue, cur.card.id)}
+            </div>
             {cur.card.template === 'rewrite' ? (
               <RewriteCard note={cur.note} revealed={revealed} typed={typed} setTyped={setTyped} inputRef={inputRef} onPlay={play} />
             ) : (
@@ -239,8 +265,11 @@ export function Study({ deckId, derived, settings, refresh, saveSettings, go }: 
             )}
           </div>
           <div class="controls">
+            <button class="undo" aria-label="Undo last grade" title="Undo (Z), or swipe down on the card" disabled={history.length === 0 || busy} onClick={() => void undo()}>
+              <Icon name="undo" size={22} />
+            </button>
             {!revealed ? (
-              <button class="btn primary wide show" onClick={reveal}>
+              <button class="btn primary show" onClick={reveal}>
                 {typeMode ? 'Check' : 'Show answer'}
               </button>
             ) : (
@@ -256,8 +285,87 @@ export function Study({ deckId, derived, settings, refresh, saveSettings, go }: 
           </div>
         </>
       )}
+
+      {menu && (
+        <>
+          <div class="sheet-bg" onClick={() => setMenu(false)} />
+          <div class="sheet" role="dialog" aria-label="Card menu">
+            <button class="row-btn" onClick={toggleRate}>
+              <span>Speech speed</span>
+              <span>{settings.speechRate === 1 ? 'Normal' : 'Slower (0.85×)'}</span>
+            </button>
+            <button class="row-btn" onClick={toggleMute}>
+              <span>Play the answer aloud</span>
+              <span>{settings.muted ? 'Muted' : settings.autoPlay ? 'On' : 'Off in Settings'}</span>
+            </button>
+            {cur && (
+              <button class="row-btn" onClick={() => { setMenu(false); play(cur.card.template === 'cloze' ? fillCloze(cur.note.examples[cur.example] ?? '') : (cur.note.fields.models?.[0] ?? cur.note.fields.headword ?? '')); }}>
+                <span>Read the sentence</span>
+                <span>R</span>
+              </button>
+            )}
+          </div>
+        </>
+      )}
     </div>
   );
+}
+
+function kindLabel(derived: Derived, queue: ReturnType<typeof mergeQueues>, id: string): string {
+  if (!derived.states.get(id)) return ' · New';
+  return queue.learning.some((x) => x.id === id) ? ' · Learning' : '';
+}
+
+/**
+ * The raven's moods while studying. Reactions play once and return to idle; nothing here
+ * delays the next card. Calm keeps it still apart from the big moments; Off hides it.
+ */
+function useCompanion(level: Settings['companion']) {
+  const [mood, setMood] = useState<Mood>('idle');
+  const timers = useRef<number[]>([]);
+  const streak = useRef(0);
+  const lively = level === 'lively';
+  const clear = () => {
+    for (const t of timers.current) clearTimeout(t);
+    timers.current = [];
+  };
+  const after = (ms: number, m: Mood) => timers.current.push(window.setTimeout(() => setMood(m), ms));
+  const waitTimers = () => {
+    if (!lively) return;
+    after(20000, 'thinking');
+    after(60000, 'dozing');
+  };
+  useEffect(() => clear, []);
+  return {
+    on: level !== 'off',
+    mood: lively ? mood : 'idle',
+    newCard() {
+      clear();
+      waitTimers();
+    },
+    graded(rating: number) {
+      clear();
+      streak.current = rating >= 3 ? streak.current + 1 : 0;
+      if (!lively) return;
+      const [m, ms]: [Mood, number] =
+        rating === 1 ? ['oops', 1800] : streak.current > 0 && streak.current % 5 === 0 ? ['streak', 1300] : rating === 4 ? ['nailed', 1700] : rating === 3 ? ['nod', 500] : ['idle', 0];
+      setMood(m);
+      if (ms) after(ms, 'idle');
+      waitTimers();
+    },
+    undone() {
+      clear();
+      streak.current = 0;
+      setMood('idle');
+    },
+    /** Any tap wakes it and restarts the waiting clock. */
+    poke() {
+      if (!lively) return;
+      setMood((m) => (m === 'thinking' || m === 'dozing' ? 'idle' : m));
+      clear();
+      waitTimers();
+    },
+  };
 }
 
 function TypedAnswer(props: {
@@ -311,7 +419,6 @@ function RewriteCard(props: {
   const f = note.fields;
   return (
     <div onClick={(e) => e.stopPropagation()}>
-      <span class="badge">{typeLabel(note.type)}</span>
       <p class="prompt">{f.prompt}</p>
       {f.goal && <div class="goal">Goal: {f.goal}</div>}
       <textarea
@@ -324,13 +431,13 @@ function RewriteCard(props: {
       {revealed && (
         <div class="back">
           <div class="field">
-            <span class="k">Model rewrites</span>
+            <span class="label">Model rewrites</span>
             <ul class="examples">
               {(f.models ?? []).map((m) => (
                 <li key={m}>
                   {m}{' '}
                   <button class="play" aria-label="Play" onClick={() => onPlay(m)}>
-                    ▶
+                    <Icon name="speaker" size={18} />
                   </button>
                 </li>
               ))}
@@ -338,7 +445,7 @@ function RewriteCard(props: {
           </div>
           {f.why && (
             <div class="field">
-              <span class="k">Why they work</span>
+              <span class="label">Why they work</span>
               {f.why}
             </div>
           )}
@@ -351,24 +458,54 @@ function RewriteCard(props: {
   );
 }
 
-function Done({ queue, reviewed, go, canUndo, undo }: { queue: ReturnType<typeof mergeQueues>; reviewed: number; go: (p: string) => void; canUndo: boolean; undo: () => void }) {
+function Done(props: {
+  queue: ReturnType<typeof mergeQueues>;
+  reviewed: number;
+  session: { remembered: number; ms: number };
+  go: (p: string) => void;
+  canUndo: boolean;
+  undo: () => void;
+  companion: boolean;
+}) {
+  const { queue, reviewed, session, go, canUndo, undo, companion } = props;
   const next = queue.laterToday[0];
+  const minutes = Math.max(1, Math.round(session.ms / 60000));
   return (
-    <div class="done">
+    <div class="empty">
+      {companion && <Raven mood={next ? 'dozing' : 'asleep'} size={next ? 120 : 170} label={next ? 'The raven dozes on its perch' : 'The raven asleep on the inkwell'} />}
       <h2>{next ? 'Done for now' : 'Done for today'}</h2>
       <p>
-        {reviewed > 0 ? `${reviewed} card${reviewed === 1 ? '' : 's'} studied this session. ` : ''}
-        {next ? `The next learning card is due in ${formatInterval(next.due.getTime() - Date.now())}. This screen will pick it up.` : 'Come back tomorrow for new cards and reviews.'}
+        {next
+          ? `The next learning card is due in ${formatInterval(next.due.getTime() - Date.now())}. Stay here and it will appear.`
+          : reviewed > 0
+            ? 'Rest the quill. New cards and reviews return tomorrow.'
+            : 'Nothing is waiting in this deck today. Come back tomorrow.'}
       </p>
-      <div class="bottom" style={{ width: '100%' }}>
+      {reviewed > 0 && (
+        <div class="stats">
+          <div>
+            <b class="num">{reviewed}</b>
+            <span>{reviewed === 1 ? 'card' : 'cards'}</span>
+          </div>
+          <div>
+            <b class="num">{minutes} min</b>
+            <span>studied</span>
+          </div>
+          <div>
+            <b class="num">{Math.round((session.remembered / reviewed) * 100)}%</b>
+            <span>remembered</span>
+          </div>
+        </div>
+      )}
+      <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem', width: '100%', maxWidth: '24rem', marginTop: '0.5rem' }}>
+        <button class="btn primary wide" onClick={() => go('/')}>
+          Back to the library
+        </button>
         {canUndo && (
           <button class="btn wide" onClick={undo}>
             Undo last grade
           </button>
         )}
-        <button class="btn primary wide" onClick={() => go('/')}>
-          Back to decks
-        </button>
       </div>
     </div>
   );

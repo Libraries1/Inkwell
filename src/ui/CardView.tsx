@@ -2,6 +2,7 @@ import { Fragment, type ComponentChildren } from 'preact';
 import { fillCloze, parseCloze } from '../lib/cloze';
 import type { CardDef } from '../lib/cards';
 import type { Note } from '../lib/schema';
+import { Icon } from './Art';
 
 const TYPE_LABEL: Record<string, string> = {
   vocab_nuance: 'Word choice',
@@ -34,7 +35,7 @@ export function ClozeSentence({ src, n, revealed }: { src: string; n: number; re
 function PlayButton({ text, onPlay, label = 'Play' }: { text: string; onPlay: (t: string) => void; label?: string }) {
   return (
     <button class="play" aria-label={label} title={label} onClick={(e) => { e.stopPropagation(); onPlay(text); }}>
-      ▶
+      <Icon name="speaker" size={20} />
     </button>
   );
 }
@@ -42,7 +43,7 @@ function PlayButton({ text, onPlay, label = 'Play' }: { text: string; onPlay: (t
 function Field({ k, children, cls }: { k: string; children: ComponentChildren; cls?: string }) {
   return (
     <div class={`field ${cls ?? ''}`}>
-      <span class="k">{k}</span>
+      <span class="label">{k}</span>
       {children}
     </div>
   );
@@ -59,14 +60,19 @@ export function NoteDetails({ note, exampleIdx, onPlay }: { note: Note; exampleI
   const others = note.examples.map((e, i) => ({ e, i })).filter((x) => x.i !== exampleIdx);
   return (
     <div class="back">
+      <div class="ornament" aria-hidden="true">
+        <i />
+      </div>
       {hw && (
         <div class="headword">
           <h2>{hw}</h2>
+          {typeof f.ipa === 'string' && <span class="prose" style={{ color: 'var(--muted)' }}>{f.ipa}</span>}
+          {typeof f.pos === 'string' && <i class="prose">{f.pos}</i>}
           <PlayButton text={hw} onPlay={onPlay} label="Play headword" />
-          {f.particle && <span class="badge particle">{f.particle}</span>}
+          {f.particle && <span class="chip particle">{f.particle}</span>}
         </div>
       )}
-      {(f.definition || f.meaning) && <Field k="Meaning">{f.definition ?? f.meaning}</Field>}
+      {(f.definition || f.meaning) && <p class="field definition" style={{ margin: 0 }}>{f.definition ?? f.meaning}</p>}
       {f.scale && f.scale.length > 0 && (
         <Field k="Scale">
           <div class="scale">
@@ -115,9 +121,10 @@ export function NoteDetails({ note, exampleIdx, onPlay }: { note: Note; exampleI
       {f.formal && <Field k="Formal equivalent">{f.formal}</Field>}
       {f.use && <Field k="Where to use it">{f.use}</Field>}
       {f.trap && (
-        <Field k="Trap" cls="trap">
-          {f.trap}
-        </Field>
+        <div class="trap grain">
+          <span class="label">Trap</span>
+          <div class="prose">{f.trap}</div>
+        </div>
       )}
       {others.length > 0 && (
         <Field k="More examples">
@@ -150,7 +157,6 @@ export function CardView({ card, note, exampleIdx, revealed, onPlay, typed }: Ca
     const front = (note.fields.front as string | undefined) ?? note.fields.headword ?? fillCloze(note.examples[0] ?? note.id);
     return (
       <div>
-        <span class="badge">{typeLabel(note.type)}</span>
         <div class="row">
           <p class="sentence">{front}</p>
           <PlayButton text={front} onPlay={onPlay} />
@@ -167,7 +173,6 @@ export function CardView({ card, note, exampleIdx, revealed, onPlay, typed }: Ca
   const src = note.examples[exampleIdx] ?? note.examples[0] ?? '';
   return (
     <div>
-      <span class="badge">{typeLabel(note.type)}</span>
       <div class="row">
         <p class="sentence">
           <ClozeSentence src={src} n={card.n} revealed={revealed} />

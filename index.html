@@ -3,12 +3,24 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-    <meta name="theme-color" content="#000000" />
+    <meta name="theme-color" content="#0F1420" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black" />
     <link rel="icon" href="icon.svg" type="image/svg+xml" />
     <link rel="apple-touch-icon" href="apple-touch-icon.png" />
     <title>Inkwell</title>
+    <script>
+      // Paint the last theme before the app loads, so a light theme never flashes dark.
+      try {
+        var p = JSON.parse(localStorage.getItem('inkwell-paint') || 'null');
+        if (p) {
+          document.documentElement.style.background = p.paper;
+          document.documentElement.style.colorScheme = p.mode;
+          document.documentElement.dataset.mode = p.mode;
+          document.querySelector('meta[name="theme-color"]').setAttribute('content', p.paper);
+        }
+      } catch (e) {}
+    </script>
   </head>
   <body>
     <div id="app"></div>
