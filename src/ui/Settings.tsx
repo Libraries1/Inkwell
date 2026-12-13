@@ -1,4 +1,3 @@
-import { Fragment } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import type { Settings as S } from '../lib/schema';
 import { groupEnglishVoices, loadVoices, speak, speechSupported, type VoiceGroup } from '../lib/speech';
@@ -7,6 +6,7 @@ import { APP_VERSION, exportAll, importText, removeDeck, type Derived } from '..
 import { syncStatus } from '../lib/syncer';
 import { getGitHubSettings, resetSyncMeta, setGitHubSettings } from '../lib/syncstore';
 import { useSyncStatus } from './SyncDot';
+import { DailyLimits } from './DailyLimits';
 import { TabBar } from './TabBar';
 import { THEME_IDS, THEMES } from './theme';
 
@@ -163,11 +163,6 @@ export function Settings({ settings, derived, save, refresh, go, persisted, runS
     }
   };
 
-  const setLimit = (id: string, key: 'newPerDay' | 'reviewsPerDay', value: number, fallback: { newPerDay: number; reviewsPerDay: number }) => {
-    const cur = settings.limits[id] ?? fallback;
-    set({ limits: { ...settings.limits, [id]: { ...cur, [key]: Math.max(0, Math.floor(value || 0)) } } });
-  };
-
   return (
     <div class="screen settings tabs">
       <h1 class="page-title">Settings</h1>
@@ -239,22 +234,7 @@ export function Settings({ settings, derived, save, refresh, go, persisted, runS
         </select>
       </section>
 
-      <section class="grain">
-        <h2>Daily limits on this device</h2>
-        <div class="limits">
-          <span class="h">Deck</span>
-          <span class="h">New</span>
-          <span class="h">Reviews</span>
-          {derived.decks.map((d) => (
-            <Fragment key={d.deck.deck.id}>
-              <span>{d.deck.deck.name}</span>
-              <input type="number" min={0} inputMode="numeric" value={d.limits.newPerDay} onChange={(e) => setLimit(d.deck.deck.id, 'newPerDay', Number((e.target as HTMLInputElement).value), d.limits)} />
-              <input type="number" min={0} inputMode="numeric" value={d.limits.reviewsPerDay} onChange={(e) => setLimit(d.deck.deck.id, 'reviewsPerDay', Number((e.target as HTMLInputElement).value), d.limits)} />
-            </Fragment>
-          ))}
-        </div>
-        <p class="hint">Deck files set the defaults (usually 6 new and 200 reviews a day).</p>
-      </section>
+      <DailyLimits settings={settings} derived={derived} set={set} />
 
       <section class="grain">
         <h2>Audio</h2>

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import sample from '../src/data/sample-deck.json';
 import type { GitHubApi, NewTreeEntry, TreeEntry } from '../src/lib/github';
 import type { DeckFile, LogLine, ReviewLine } from '../src/lib/schema';
-import { emptyMeta, lineId, parseJsonl, pull, push, type SyncMeta, type SyncStore } from '../src/lib/sync';
+import { deckIdForPath, emptyMeta, lineId, parseJsonl, pull, push, type SyncMeta, type SyncStore } from '../src/lib/sync';
 
 /** In-memory Git: commits are path→content maps. */
 class FakeGitHub implements GitHubApi {
@@ -102,6 +102,32 @@ const rev = (device: string, ts = '2026-12-13T03:00:00.000Z'): ReviewLine => ({
 const deckText = JSON.stringify(sample);
 
 describe('pull', () => {
+  it('maps deck paths to deck ids, subfolders included', () => {
+    expect(deckIdForPath('decks/sample.json')).toBe('sample');
+    expect(deckIdForPath('decks/vocabulary/_deck.json')).toBe('vocabulary');
+    expect(deckIdForPath('decks/vocabulary/verbs.json')).toBe('vocabulary/verbs');
+    expect(deckIdForPath('decks/a/b/c.json')).toBeNull();
+  });
+
+  it('loads a deck file Claude adds in a subfolder, with its _deck.json, and flags a path that disagrees with the id', async () => {
+    const gh = new FakeGitHub({ 'decks/sample.json': deckText });
+    const store = new MemoryStore();
+    await pull(gh, store);
+    const verbs = { ...sample, deck: { id: 'vocabulary/verbs', name: 'Verbs', badge: 'verbs' }, notes: sample.notes.slice(0, 2).map((n) => ({ ...n, id: `${n.id}_v` })) };
+    gh.externalCommit({
+      'decks/vocabulary/_deck.json': JSON.stringify({ schema: 2, deck: { id: 'vocabulary', name: 'Vocabulary', priority: 1, art: 'vocabulary' } }),
+      'decks/vocabulary/verbs.json': JSON.stringify(verbs),
+      'decks/vocabulary/nouns.json': JSON.stringify({ ...verbs, deck: { id: 'vocabulary/verbz', name: 'Nouns' } }),
+      'decks/vocabulary/deeper/x.json': JSON.stringify(verbs),
+    });
+    await pull(gh, store);
+    expect(store.decks.get('vocabulary/verbs')?.path).toBe('decks/vocabulary/verbs.json');
+    expect(store.decks.get('vocabulary')?.deck.notes).toEqual([]);
+    expect(store.decks.has('vocabulary/verbz')).toBe(false);
+    expect(store.meta.problems['decks/vocabulary/nouns.json']).toMatch(/needs "vocabulary\/nouns"/);
+    expect(Object.keys(store.meta.blobs)).not.toContain('decks/vocabulary/deeper/x.json');
+  });
+
   it('loads decks and every device log, and stops early when main has not moved', async () => {
     const other = rev('laptop-a');
     const gh = new FakeGitHub({ 'README.md': '#', 'decks/sample.json': deckText, 'reviews/laptop-a/2026-12.jsonl': JSON.stringify(other) + '\n' });
@@ -134,7 +160,7 @@ describe('pull', () => {
     await pull(gh, store);
     gh.externalCommit({ 'decks/sample.json': JSON.stringify({ ...sample, schema: 7 }) });
     await pull(gh, store);
-    expect(store.decks.get('sample')?.deck.schema).toBe(1);
+    expect(store.decks.get('sample')?.deck.schema).toBe(2);
     expect(store.meta.problems['decks/sample.json']).toMatch(/unsupported schema version 7/);
     // Fixed upstream: loads and clears the problem.
     gh.externalCommit({ 'decks/sample.json': deckText.replace('Sample deck', 'Sample deck 2') });

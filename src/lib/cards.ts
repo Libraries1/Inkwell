@@ -28,7 +28,7 @@ export function cardsForNote(note: Note, deckId: string, startOrder = 0): CardDe
   }
   const byN = new Map<number, number[]>();
   note.examples.forEach((ex, i) => {
-    for (const n of clozeNumbers(ex)) {
+    for (const n of clozeNumbers(ex.text)) {
       const list = byN.get(n) ?? [];
       list.push(i);
       byN.set(n, list);
@@ -62,4 +62,32 @@ export function cardsForDeck(file: DeckFile): CardDef[] {
 export function pickExample(card: CardDef, priorReviews: number): number {
   if (card.exampleIdx.length === 0) return 0;
   return card.exampleIdx[priorReviews % card.exampleIdx.length] ?? 0;
+}
+
+/** Text of example `i` of a note ('' when missing). */
+export function exampleText(note: Note, i: number): string {
+  return note.examples[i]?.text ?? '';
+}
+
+/** Card templates answered by typing, which have their own daily budget. */
+export function isTyped(card: CardDef): boolean {
+  return card.template === 'rewrite';
+}
+
+/**
+ * Card ids that moved (old id to new id). Deck files can add their own with `aliases`;
+ * this table holds moves made by the app itself. Empty today: schema 2 kept every card id.
+ */
+export const APP_ALIASES: Record<string, string> = {};
+
+/** Follow alias chains to the current id; a cycle stops at the last id before it repeats. */
+export function resolveAlias(id: string, aliases: Record<string, string>): string {
+  const seen = new Set<string>([id]);
+  let cur = id;
+  for (;;) {
+    const next = aliases[cur];
+    if (!next || seen.has(next)) return cur;
+    seen.add(next);
+    cur = next;
+  }
 }

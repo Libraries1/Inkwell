@@ -3,6 +3,7 @@ import { requestPersistence } from '../lib/db';
 import type { Settings as S } from '../lib/schema';
 import { derive, loadSnapshot, streakDays, updateSettings, type Snapshot } from '../lib/store';
 import { refreshSyncStatus, sync } from '../lib/syncer';
+import { DeckPage } from './DeckPage';
 import { Home } from './Home';
 import { Settings } from './Settings';
 import { Splash, useSplash } from './Splash';
@@ -122,7 +123,9 @@ export function App() {
   if (!snap || !derived) return null;
   if (!snap.settings.welcomed) return <Welcome settings={snap.settings} save={save} />;
 
-  const study = path.match(/^\/study\/([^/]+)$/);
+  const deck = path.match(/^\/deck\/([^/]+)$/);
+  if (deck?.[1]) return <DeckPage deckId={decodeURIComponent(deck[1])} derived={derived} go={go} />;
+  const study = path.match(/^\/study\/(.+)$/);
   if (study?.[1]) {
     return <Study key={study[1]} deckId={decodeURIComponent(study[1])} derived={derived} settings={snap.settings} refresh={refresh} saveSettings={save} go={go} />;
   }

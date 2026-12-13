@@ -4,7 +4,7 @@ import { pickExample, type CardDef } from '../lib/cards';
 import { formatInterval, makeScheduler, nextCard, previewIntervals } from '../lib/scheduler';
 import type { Note, Settings } from '../lib/schema';
 import { speak, stopSpeaking } from '../lib/speech';
-import { mergeQueues, recordReview, undoReview, type Derived } from '../lib/store';
+import { mergeQueues, recordReview, undoReview, viewsFor, type Derived } from '../lib/store';
 import { Icon, Raven, type Mood } from './Art';
 import { CardView, typeLabel } from './CardView';
 
@@ -32,9 +32,12 @@ const GRADES = [
 ];
 
 export function Study({ deckId, derived, settings, refresh, saveSettings, go }: Props) {
-  const views = deckId === 'all' ? derived.decks : derived.decks.filter((d) => d.deck.deck.id === deckId);
+  const views = viewsFor(derived, deckId);
+  // Leaving goes back to the deck page the session started from.
+  const group = derived.groups.find((g) => g.id === deckId.split('/')[0]);
+  const home = deckId !== 'all' && group?.group.nested ? `/deck/${group.id}` : '/';
   const queue = useMemo(() => mergeQueues(views), [derived, deckId]);
-  const title = deckId === 'all' ? 'All decks' : (views[0]?.deck.deck.name ?? 'Deck');
+  const title = deckId === 'all' ? 'All decks' : (derived.groups.find((g) => g.id === deckId)?.group.info.name ?? views[0]?.deck.deck.name ?? 'Deck');
 
   const [cur, setCur] = useState<Current | null>(null);
   const [revealed, setRevealed] = useState(false);
@@ -105,7 +108,7 @@ export function Study({ deckId, derived, settings, refresh, saveSettings, go }: 
     if (!cur || revealed) return;
     setRevealed(true);
     if (settings.autoPlay && !settings.muted) {
-      if (cur.card.template === 'cloze') play(fillCloze(cur.note.examples[cur.example] ?? ''));
+      if (cur.card.template === 'cloze') play(fillCloze(cur.note.examples[cur.example]?.text ?? ''));
       else if (cur.card.template === 'rewrite') play(cur.note.fields.models?.[0] ?? '');
     }
   }, [cur, revealed, settings.autoPlay, settings.muted, play]);
@@ -122,6 +125,7 @@ export function Study({ deckId, derived, settings, refresh, saveSettings, go }: 
             rating,
             ms: Date.now() - cur.shownAt,
             example: cur.example,
+            exampleId: cur.note.examples[cur.example]?.id,
             mode: 'srs',
             answer: typeMode && typed.trim() ? typed.trim() : undefined,
           },
@@ -169,7 +173,7 @@ export function Study({ deckId, derived, settings, refresh, saveSettings, go }: 
       } else if (revealed && ['1', '2', '3', '4'].includes(e.key)) {
         void grade(Number(e.key) as 1 | 2 | 3 | 4);
       } else if ((e.key === 'r' || e.key === 'R') && cur && revealed) {
-        play(cur.card.template === 'cloze' ? fillCloze(cur.note.examples[cur.example] ?? '') : (cur.note.fields.models?.[0] ?? ''));
+        play(cur.card.template === 'cloze' ? fillCloze(cur.note.examples[cur.example]?.text ?? '') : (cur.note.fields.models?.[0] ?? ''));
       } else if (e.key === 'z' || e.key === 'Z') {
         void undo();
       }
@@ -210,7 +214,7 @@ export function Study({ deckId, derived, settings, refresh, saveSettings, go }: 
   return (
     <div class="screen study" onPointerDown={companion.poke}>
       <div class="study-top">
-        <button class="icon-btn" aria-label="End session" onClick={() => go('/')}>
+        <button class="icon-btn" aria-label="End session" onClick={() => go(home)}>
           <Icon name="close" size={22} />
         </button>
         <div class="track-wrap">
@@ -252,7 +256,7 @@ export function Study({ deckId, derived, settings, refresh, saveSettings, go }: 
                 typed={
                   typeMode ? (
                     <TypedAnswer
-                      expected={clozeAnswer(cur.note.examples[cur.example] ?? '', cur.card.n)}
+                      expected={clozeAnswer(cur.note.examples[cur.example]?.text ?? '', cur.card.n)}
                       revealed={revealed}
                       value={typed}
                       setValue={setTyped}
@@ -299,7 +303,7 @@ export function Study({ deckId, derived, settings, refresh, saveSettings, go }: 
               <span>{settings.muted ? 'Muted' : settings.autoPlay ? 'On' : 'Off in Settings'}</span>
             </button>
             {cur && (
-              <button class="row-btn" onClick={() => { setMenu(false); play(cur.card.template === 'cloze' ? fillCloze(cur.note.examples[cur.example] ?? '') : (cur.note.fields.models?.[0] ?? cur.note.fields.headword ?? '')); }}>
+              <button class="row-btn" onClick={() => { setMenu(false); play(cur.card.template === 'cloze' ? fillCloze(cur.note.examples[cur.example]?.text ?? '') : (cur.note.fields.models?.[0] ?? cur.note.fields.headword ?? '')); }}>
                 <span>Read the sentence</span>
                 <span>R</span>
               </button>
