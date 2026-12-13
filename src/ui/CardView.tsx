@@ -1,0 +1,181 @@
+import { Fragment, type ComponentChildren } from 'preact';
+import { fillCloze, parseCloze } from '../lib/cloze';
+import type { CardDef } from '../lib/cards';
+import type { Note } from '../lib/schema';
+
+const TYPE_LABEL: Record<string, string> = {
+  vocab_nuance: 'Word choice',
+  semantic_calque: 'Spanish trap',
+  collocation: 'Collocation',
+  phrasal_verb: 'Phrasal verb',
+  idiom: 'Idiom',
+  grammar_rule: 'Grammar',
+  rewrite: 'Rewrite',
+};
+
+export function typeLabel(type: string): string {
+  return TYPE_LABEL[type] ?? 'Card';
+}
+
+/** A cloze sentence: the target cloze blanked on the front, highlighted on the back. */
+export function ClozeSentence({ src, n, revealed }: { src: string; n: number; revealed: boolean }) {
+  return (
+    <>
+      {parseCloze(src).map((s, i) => {
+        if (s.kind === 'text') return <span key={i}>{s.text}</span>;
+        if (s.n !== n) return <span key={i}>{s.answer}</span>;
+        if (revealed) return <span key={i} class="ans">{s.answer}</span>;
+        return <span key={i} class="blank">[{s.hint ?? '…'}]</span>;
+      })}
+    </>
+  );
+}
+
+function PlayButton({ text, onPlay, label = 'Play' }: { text: string; onPlay: (t: string) => void; label?: string }) {
+  return (
+    <button class="play" aria-label={label} title={label} onClick={(e) => { e.stopPropagation(); onPlay(text); }}>
+      ▶
+    </button>
+  );
+}
+
+function Field({ k, children, cls }: { k: string; children: ComponentChildren; cls?: string }) {
+  return (
+    <div class={`field ${cls ?? ''}`}>
+      <span class="k">{k}</span>
+      {children}
+    </div>
+  );
+}
+
+function headwordOf(note: Note): string | undefined {
+  return note.fields.headword;
+}
+
+/** Everything on the back of a card, using whichever fields the note has. */
+export function NoteDetails({ note, exampleIdx, onPlay }: { note: Note; exampleIdx: number; onPlay: (t: string) => void }) {
+  const f = note.fields;
+  const hw = headwordOf(note);
+  const others = note.examples.map((e, i) => ({ e, i })).filter((x) => x.i !== exampleIdx);
+  return (
+    <div class="back">
+      {hw && (
+        <div class="headword">
+          <h2>{hw}</h2>
+          <PlayButton text={hw} onPlay={onPlay} label="Play headword" />
+          {f.particle && <span class="badge particle">{f.particle}</span>}
+        </div>
+      )}
+      {(f.definition || f.meaning) && <Field k="Meaning">{f.definition ?? f.meaning}</Field>}
+      {f.scale && f.scale.length > 0 && (
+        <Field k="Scale">
+          <div class="scale">
+            {f.scale.map((w, i) => (
+              <Fragment key={w}>
+                {i > 0 && <span class="arrow">›</span>}
+                <span class={hw && w.toLowerCase() === hw.toLowerCase() ? 'on' : ''}>{w}</span>
+              </Fragment>
+            ))}
+          </div>
+        </Field>
+      )}
+      {f.wrong && (
+        <Field k="Not natural">
+          <span class="wrong">{f.wrong}</span>
+        </Field>
+      )}
+      {f.native && <Field k="Native">{f.native}</Field>}
+      {f.concept && <Field k="The English idea">{f.concept}</Field>}
+      {f.logic && <Field k="Particle logic">{f.logic}</Field>}
+      {f.partners && f.partners.length > 0 && (
+        <Field k="Goes with">
+          <div class="chips">{f.partners.map((p) => <span key={p}>{p}</span>)}</div>
+        </Field>
+      )}
+      {f.avoid && f.avoid.length > 0 && (
+        <Field k="Sounds wrong">
+          <div class="chips bad">{f.avoid.map((p) => <span key={p}>{p}</span>)}</div>
+        </Field>
+      )}
+      {f.strength && <Field k="Strength">{f.strength}</Field>}
+      {f.form && <Field k="Form">{f.form}</Field>}
+      {f.rule && <Field k="Rule">{f.rule}</Field>}
+      {f.contrast && f.contrast.length > 0 && (
+        <Field k="Contrast">
+          <ul class="examples">
+            {f.contrast.map((c) => (
+              <li key={c}>
+                {c} <PlayButton text={c} onPlay={onPlay} />
+              </li>
+            ))}
+          </ul>
+        </Field>
+      )}
+      {f.register && <Field k="Register">{f.register}</Field>}
+      {f.formal && <Field k="Formal equivalent">{f.formal}</Field>}
+      {f.use && <Field k="Where to use it">{f.use}</Field>}
+      {f.trap && (
+        <Field k="Trap" cls="trap">
+          {f.trap}
+        </Field>
+      )}
+      {others.length > 0 && (
+        <Field k="More examples">
+          <ul class="examples">
+            {others.map(({ e, i }) => (
+              <li key={i}>{fillCloze(e)}</li>
+            ))}
+          </ul>
+        </Field>
+      )}
+    </div>
+  );
+}
+
+export interface CardViewProps {
+  card: CardDef;
+  note: Note;
+  exampleIdx: number;
+  revealed: boolean;
+  onPlay: (t: string) => void;
+  /** Typed answer UI for cloze cards in "type" decks; rendered under the sentence. */
+  typed?: ComponentChildren;
+}
+
+export function CardView({ card, note, exampleIdx, revealed, onPlay, typed }: CardViewProps) {
+  if (card.template === 'rewrite') {
+    return null; // Rendered by RewriteCard in Study.
+  }
+  if (card.template === 'basic') {
+    const front = (note.fields.front as string | undefined) ?? note.fields.headword ?? fillCloze(note.examples[0] ?? note.id);
+    return (
+      <div>
+        <span class="badge">{typeLabel(note.type)}</span>
+        <div class="row">
+          <p class="sentence">{front}</p>
+          <PlayButton text={front} onPlay={onPlay} />
+        </div>
+        {revealed && (
+          <>
+            {typeof note.fields.back === 'string' && <p class="field">{note.fields.back}</p>}
+            <NoteDetails note={note} exampleIdx={-1} onPlay={onPlay} />
+          </>
+        )}
+      </div>
+    );
+  }
+  const src = note.examples[exampleIdx] ?? note.examples[0] ?? '';
+  return (
+    <div>
+      <span class="badge">{typeLabel(note.type)}</span>
+      <div class="row">
+        <p class="sentence">
+          <ClozeSentence src={src} n={card.n} revealed={revealed} />
+        </p>
+        {revealed && <PlayButton text={fillCloze(src)} onPlay={onPlay} label="Play sentence" />}
+      </div>
+      {typed}
+      {revealed && <NoteDetails note={note} exampleIdx={exampleIdx} onPlay={onPlay} />}
+    </div>
+  );
+}
