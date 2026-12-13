@@ -14,6 +14,22 @@ export const NOTE_TYPES = [
 ] as const;
 export type KnownNoteType = (typeof NOTE_TYPES)[number];
 
+/** Allowed tag keys, so stats stay comparable. Unknown keys are a validator warning, not an app error. */
+export const TAG_KEYS = {
+  pos: 'part of speech: verb, noun, adjective, adverb, preposition, conjunction, article, phrasal_verb, idiom, verb_phrase, adjective_noun, verb_noun',
+  register: 'neutral, informal, formal, literary, archaic, slang',
+  topic: 'free word: movement, sight, body, weather, emotion, combat, magic, speech…',
+  trap: 'calque, false_friend, preposition, article, word_order',
+  particle: 'up, off, in, out, on, down, away, over, through, back…',
+  use: 'dialogue, narration',
+  grammar: 'articles, prepositions, inversion, subjunctive, conditionals, archaic, tense, modals, relative_clauses',
+  strength: 'common, literary',
+  skill: 'show_dont_tell, phrasal_verbs, rhythm, tension, dialogue_tags…',
+  source: 'inbox, feedback, chapter, starter',
+  chapter: 'chapter number, e.g. chapter:42',
+  leech: 'set by the app (phase 3)',
+} as const;
+
 const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'expected a date like 2026-12-12');
 const noteId = z
   .string()

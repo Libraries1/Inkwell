@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'preact/hooks';
 import { requestPersistence } from '../lib/db';
 import type { Settings as S } from '../lib/schema';
 import { derive, loadSnapshot, updateSettings, type Snapshot } from '../lib/store';
+import { refreshSyncStatus, sync } from '../lib/syncer';
 import { Home } from './Home';
 import { Settings } from './Settings';
 import { Study } from './Study';
@@ -26,19 +27,45 @@ export function App() {
     }
   }, []);
 
+  /** Sync with GitHub; reload local data when the pull brought anything new. */
+  const runSync = useCallback(
+    async (push: boolean) => {
+      await sync({ push }, refresh);
+      await refreshSyncStatus();
+    },
+    [refresh],
+  );
+
   useEffect(() => {
-    void refresh();
+    void refresh().then(() => runSync(true));
     void requestPersistence().then(setPersisted);
     const onHash = () => setPath(currentPath());
     window.addEventListener('hashchange', onHash);
     // Counts depend on the clock: refresh when the app comes back to the foreground.
-    const onVisible = () => document.visibilityState === 'visible' && void refresh();
+    // Pull on return, push on leaving the app.
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') void refresh().then(() => runSync(false));
+      else void runSync(true);
+    };
+    const onOnline = () => void runSync(true);
+    const onOffline = () => void refreshSyncStatus();
     document.addEventListener('visibilitychange', onVisible);
+    window.addEventListener('online', onOnline);
+    window.addEventListener('offline', onOffline);
     return () => {
       window.removeEventListener('hashchange', onHash);
       document.removeEventListener('visibilitychange', onVisible);
+      window.removeEventListener('online', onOnline);
+      window.removeEventListener('offline', onOffline);
     };
   }, []);
+
+  // Session end: leaving the study screen pushes the reviews just made.
+  const [prevPath, setPrevPath] = useState(path);
+  useEffect(() => {
+    if (prevPath.startsWith('/study/') && !path.startsWith('/study/')) void runSync(true);
+    setPrevPath(path);
+  }, [path]);
 
   const derived = useMemo(() => (snap ? derive(snap) : null), [snap, tick]);
 
@@ -50,6 +77,11 @@ export function App() {
     await updateSettings(s);
     setSnap((cur) => (cur ? { ...cur, settings: s } : cur));
   }, []);
+
+  // Keep the pending count on the dot current after each grade or undo.
+  useEffect(() => {
+    void refreshSyncStatus();
+  }, [snap]);
 
   if (error) {
     return (
@@ -65,7 +97,7 @@ export function App() {
     return <Study key={study[1]} deckId={decodeURIComponent(study[1])} derived={derived} settings={snap.settings} refresh={refresh} saveSettings={save} go={go} />;
   }
   if (path === '/settings') {
-    return <Settings settings={snap.settings} derived={derived} save={save} refresh={refresh} go={go} persisted={persisted} />;
+    return <Settings settings={snap.settings} derived={derived} save={save} refresh={refresh} go={go} persisted={persisted} runSync={runSync} />;
   }
-  return <Home derived={derived} problems={snap.problems} go={go} persisted={persisted} />;
+  return <Home derived={derived} problems={snap.problems} go={go} persisted={persisted} runSync={runSync} />;
 }

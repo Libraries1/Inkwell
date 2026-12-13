@@ -9,6 +9,8 @@ export interface StoredDeck {
   /** Content hash of the file, to skip reloading an unchanged sample. */
   hash: string;
   loadedAt: string;
+  /** Path in the data repository, for decks pulled from GitHub. */
+  path?: string;
 }
 
 export type StoredLog = LogLine & {

@@ -1,26 +1,34 @@
 import type { Derived, Problem } from '../lib/store';
 import { mergeQueues } from '../lib/store';
+import { SyncDot, useSyncStatus } from './SyncDot';
 
 function Count({ n, cls }: { n: number; cls: string }) {
   return <span class={n ? cls : 'zero'}>{n}</span>;
 }
 
-export function Home({ derived, problems, go, persisted }: { derived: Derived; problems: Problem[]; go: (p: string) => void; persisted: boolean | null }) {
+export function Home({ derived, problems, go, persisted, runSync }: { derived: Derived; problems: Problem[]; go: (p: string) => void; persisted: boolean | null; runSync: (push: boolean) => Promise<void> }) {
+  const sync = useSyncStatus();
   const all = mergeQueues(derived.decks).counts;
   const anything = all.new + all.learning + all.review > 0;
   return (
     <div class="screen">
       <div class="topbar">
         <h1>Inkwell</h1>
+        <SyncDot onClick={() => void runSync(true)} />
         <button class="icon-btn" aria-label="Settings" onClick={() => go('/settings')}>
           ⚙
         </button>
       </div>
       {problems.map((p) => (
         <div class="banner" key={p.file}>
-          <b>{p.file}</b> could not be loaded: {p.error}
+          <b>{p.file}</b> could not be loaded{p.file.startsWith('decks/') ? ' (the previous version is kept)' : ''}: {p.error}
         </div>
       ))}
+      {sync.state === 'error' && sync.message && (
+        <div class="banner">
+          <b>Sync failed.</b> {sync.message}
+        </div>
+      )}
       {persisted === false && (
         <div class="notice">Add Inkwell to your home screen so the browser keeps your reviews safe.</div>
       )}

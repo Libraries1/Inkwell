@@ -4,7 +4,16 @@ A phone-first, English-to-English spaced-repetition app for writers. It runs ent
 
 Live app: `https://<username>.github.io/Inkwell/` once GitHub Pages is on.
 
-## Status: phase 1, study offline
+## Status: phase 2, GitHub sync
+
+Sync with the private `Inkwell-data` repository (Settings → GitHub sync, with a fine-grained token stored on the device only):
+
+- **Pull** on open, on returning to the app and from the sync dot: reads `main`, stops if unchanged, downloads only changed `decks/*.json` and `reviews/<device>/<YYYY-MM>.jsonl` files, validates each deck (a failing file keeps its previous version and is named in a banner), and merges every device's log by review id.
+- **Push** at the end of a study session, on leaving the app and from the sync dot: appends pending lines to this device's monthly files in one commit through the Git Data API, rebuilding on the new head if `main` moved. Lines are marked synced only after GitHub accepts the commit.
+- Sync dot: green synced, amber changes waiting, hollow offline, red error, pulsing while syncing.
+- `npm run tools:schema` builds `dist-tools/validate.mjs` and `dist-tools/schema/` for the data repository.
+
+## Phase 1, study offline
 
 - Installable PWA with an offline cache (`vite-plugin-pwa`).
 - Decks, reviews and settings stored in IndexedDB (Dexie). Grades survive closing the app.
