@@ -3,6 +3,7 @@ import { fillCloze, parseCloze } from '../lib/cloze';
 import type { CardDef } from '../lib/cards';
 import type { Note } from '../lib/schema';
 import { Icon } from './Art';
+import type { CardKind } from './theme';
 
 const TYPE_LABEL: Record<string, string> = {
   nuance: 'Word choice',
@@ -14,6 +15,27 @@ const TYPE_LABEL: Record<string, string> = {
   grammar_rule: 'Grammar',
   rewrite: 'Rewrite',
 };
+
+const TYPE_KIND: Record<string, CardKind> = {
+  nuance: 'nuance',
+  vocab_nuance: 'nuance',
+  semantic_calque: 'trap',
+  collocation: 'collocation',
+  phrasal_verb: 'phrasal',
+  idiom: 'idiom',
+  grammar_rule: 'grammar',
+  rewrite: 'rewrite',
+};
+
+/** The kind of card, by name and colour, big enough to read at a glance. */
+export function TypeTag({ type }: { type: string }) {
+  const kind = TYPE_KIND[type];
+  return (
+    <span class="type-tag" style={kind ? { background: `var(--type-${kind})` } : undefined}>
+      {typeLabel(type)}
+    </span>
+  );
+}
 
 export function typeLabel(type: string): string {
   return TYPE_LABEL[type] ?? 'Card';
@@ -55,15 +77,23 @@ function headwordOf(note: Note): string | undefined {
 }
 
 /** Everything on the back of a card, using whichever fields the note has. */
-export function NoteDetails({ note, exampleIdx, onPlay }: { note: Note; exampleIdx: number; onPlay: (t: string) => void }) {
+export function NoteDetails({ note, exampleIdx, onPlay, sentence }: {
+  note: Note;
+  exampleIdx: number;
+  onPlay: (t: string) => void;
+  /** On a first look the sentence sits here, under the meaning, instead of above the details. */
+  sentence?: ComponentChildren;
+}) {
   const f = note.fields;
   const hw = headwordOf(note);
   const others = note.examples.map((e, i) => ({ e, i })).filter((x) => x.i !== exampleIdx);
   return (
     <div class="back">
-      <div class="ornament" aria-hidden="true">
-        <i />
-      </div>
+      {!sentence && (
+        <div class="ornament" aria-hidden="true">
+          <i />
+        </div>
+      )}
       {hw && (
         <div class="headword">
           <h2>{hw}</h2>
@@ -74,6 +104,7 @@ export function NoteDetails({ note, exampleIdx, onPlay }: { note: Note; exampleI
         </div>
       )}
       {(f.definition || f.meaning) && <p class="field definition" style={{ margin: 0 }}>{f.definition ?? f.meaning}</p>}
+      {sentence}
       {f.scale && f.scale.length > 0 && (
         <Field k="Scale">
           <div class="scale">
@@ -183,5 +214,29 @@ export function CardView({ card, note, exampleIdx, revealed, onPlay, typed }: Ca
       {typed}
       {revealed && <NoteDetails note={note} exampleIdx={exampleIdx} onPlay={onPlay} />}
     </div>
+  );
+}
+
+/**
+ * A card's first look: the word, what it means and the finished sentence, presented instead of asked.
+ * The parts arrive one after another (styles.css, .intro); nothing here waits for the animation.
+ */
+export function CardIntro({ card, note, exampleIdx, onPlay }: { card: CardDef; note: Note; exampleIdx: number; onPlay: (t: string) => void }) {
+  if (card.template !== 'cloze') return <CardView card={card} note={note} exampleIdx={exampleIdx} revealed onPlay={onPlay} />;
+  const src = note.examples[exampleIdx]?.text ?? '';
+  return (
+    <NoteDetails
+      note={note}
+      exampleIdx={exampleIdx}
+      onPlay={onPlay}
+      sentence={
+        <div class="row">
+          <p class="sentence">
+            <ClozeSentence src={src} n={card.n} revealed />
+          </p>
+          <PlayButton text={fillCloze(src)} onPlay={onPlay} label="Play sentence" />
+        </div>
+      }
+    />
   );
 }

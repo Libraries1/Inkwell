@@ -3,7 +3,7 @@ import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { gzipSync } from 'node:zlib';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { contrast, contrastVariant, THEME_IDS, THEMES, type Theme } from '../src/ui/theme';
+import { CARD_KINDS, contrast, contrastVariant, THEME_IDS, THEMES, type Theme } from '../src/ui/theme';
 import { streakDays } from '../src/lib/store';
 
 const GRADES = ['again', 'hard', 'good', 'easy'] as const;
@@ -22,6 +22,10 @@ function pairs(t: Theme): [string, string, string, number][] {
     out.push([`label on ${g}`, t.gradeLabel, t[g], 4.5]);
     out.push([`${g} dot on surface`, t[g], t.surface, 3]);
   }
+  for (const k of CARD_KINDS) {
+    out.push([`label on ${k} type`, t.gradeLabel, t.types[k], 4.5]);
+    out.push([`${k} type on paper`, t.types[k], t.paper, 3]);
+  }
   out.push(['raven outline on paper', t.raven.line, t.paper, 3]);
   return out;
 }
@@ -38,9 +42,12 @@ describe('every theme passes WCAG contrast', () => {
       });
     }
   }
+  it('gives every kind of card its own colour', () => {
+    for (const id of THEME_IDS) expect(new Set(Object.values(THEMES[id].types)).size).toBe(CARD_KINDS.length);
+  });
   it('Candlelight has no blue anywhere', () => {
     const t = THEMES.candlelight;
-    const colours = [t.paper, t.surface, t.raised, t.line, t.ink, t.muted, t.accent, t.again, t.hard, t.good, t.easy];
+    const colours = [t.paper, t.surface, t.raised, t.line, t.ink, t.muted, t.accent, t.again, t.hard, t.good, t.easy, ...Object.values(t.types)];
     for (const c of colours) {
       const [r, , b] = [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16));
       expect(b!).toBeLessThanOrEqual(r!);

@@ -8,8 +8,8 @@ export interface CardState {
   card: Card;
   /** All reviews, cram included: drives example rotation. */
   shown: number;
-  /** Time of the first scheduled (srs) review, ISO. */
-  firstSrs?: string;
+  /** When the card was first studied: its first look, or its first scheduled (srs) review. ISO. */
+  startedAt?: string;
   lastReviewId?: string;
 }
 
@@ -34,7 +34,7 @@ export function effectiveReviews(lines: readonly LogLine[]): ReviewLine[] {
 
 /**
  * Scheduling state is derived from the log: replay every srs review through FSRS.
- * Cram reviews only advance example rotation.
+ * Cram reviews only advance example rotation; a first look also marks the card as started.
  */
 export function replay(lines: readonly LogLine[], f: FSRS): Map<string, CardState> {
   const states = new Map<string, CardState>();
@@ -47,8 +47,9 @@ export function replay(lines: readonly LogLine[], f: FSRS): Map<string, CardStat
     }
     st.shown += 1;
     st.lastReviewId = r.id;
-    if (r.mode !== 'srs') continue;
-    st.firstSrs ??= r.ts;
+    if (r.mode === 'cram') continue;
+    st.startedAt ??= r.ts;
+    if (r.mode === 'intro') continue;
     st.card = f.next(st.card, when, r.rating as Grade).card;
   }
   return states;
@@ -91,6 +92,8 @@ export interface QueueOptions {
 
 export interface Queue {
   learning: CardDef[];
+  /** Cards shown for the first time moments ago: asked after a short gap, or sooner when nothing else is left. */
+  soon: { card: CardDef; due: Date }[];
   review: CardDef[];
   new: CardDef[];
   /** Learning cards due later today, soonest first. */
@@ -117,14 +120,14 @@ export function usedToday(
   const ids = new Set(cards.map((c) => c.id));
   let newIntroduced = 0;
   for (const c of cards) {
-    const first = states.get(c.id)?.firstSrs;
+    const first = states.get(c.id)?.startedAt;
     if (first && new Date(first) >= start) newIntroduced++;
   }
   // A review counts against the review limit when the card was already introduced before today.
   let reviewsDone = 0;
   for (const r of todayReviews) {
     if (r.mode !== 'srs' || !ids.has(r.cardId)) continue;
-    const first = states.get(r.cardId)?.firstSrs;
+    const first = states.get(r.cardId)?.startedAt;
     if (first && new Date(first) < start) reviewsDone++;
   }
   return { newIntroduced, reviewsDone };
@@ -180,12 +183,16 @@ export function buildQueue(
 
   return {
     learning: learning.map((x) => x.card),
+    soon: [],
     review: reviewCards,
     new: newCards,
     laterToday,
     counts: { new: newCards.length, learning: learning.length + laterToday.length, review: reviewCards.length },
   };
 }
+
+/** No more than this many first looks wait to be asked before another card is presented. */
+export const MAX_WAITING_LOOKS = 4;
 
 /**
  * Next card to show: due learning cards first, then reviews with new cards spread among them.
@@ -195,6 +202,12 @@ export function nextCard(q: Queue, avoid?: string, rng: () => number = Math.rand
   const pick = (list: CardDef[]) => list.find((c) => c.id !== avoid);
   const learningDue = pick(q.learning);
   if (learningDue) return learningDue;
+  const soon = q.soon.map((x) => x.card);
+  // Enough cards presented for now: ask those before presenting more.
+  if (soon.length >= MAX_WAITING_LOOKS) {
+    const c = pick(q.review) ?? pick(soon);
+    if (c) return c;
+  }
   const total = q.review.length + q.new.length;
   if (total > 0) {
     // Show a new card roughly every (reviews/new) reviews, like Anki's "mix with reviews".
@@ -202,7 +215,7 @@ export function nextCard(q: Queue, avoid?: string, rng: () => number = Math.rand
     const c = takeNew ? pick(q.new) ?? pick(q.review) : pick(q.review) ?? pick(q.new);
     if (c) return c;
   }
-  return q.learning[0] ?? q.review[0] ?? q.new[0];
+  return pick(soon) ?? q.learning[0] ?? q.review[0] ?? q.new[0] ?? soon[0];
 }
 
 /** Preview of the next interval for each grade, e.g. { 1: "10m", 3: "3d" }. */

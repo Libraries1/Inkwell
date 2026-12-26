@@ -154,7 +154,25 @@ html[data-mode='light'] .wordmark { color: var(--ink); }
 .track .perch { position: absolute; bottom: 2px; transform: translateX(-50%); transition: left .6s var(--out); pointer-events: none; }
 .track-count { font-size: var(--t12); font-weight: 600; color: var(--muted); line-height: 1; margin-bottom: -4px; }
 .card-area { flex: 1; min-height: 0; overflow-y: auto; -webkit-overflow-scrolling: touch; padding: var(--s6) var(--s3) var(--s6); touch-action: pan-y; }
-.card-label { margin-bottom: var(--s4); }
+.card-head { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--s3); margin-bottom: var(--s4); }
+.card-head-text { display: flex; flex-direction: column; align-items: flex-start; gap: var(--s2); min-width: 0; }
+.type-tag { font-family: var(--ui); font-weight: 600; font-size: 1.125rem; line-height: 1.2; padding: 6px 14px; border-radius: 999px;
+  background: var(--muted); color: var(--grade-label); }
+
+/* First look: the raven brings the card, the tag stamps on, the headword is written, the rest settles in line by line. */
+.intro .card-head { min-height: 5rem; }
+.intro .raven { margin: -.5rem 0 0; }
+.intro .rv * { animation-iteration-count: 1 !important; animation-fill-mode: both !important; }
+.intro .type-tag { animation: stamp .45s var(--spring) .1s both; }
+.intro .back { animation: none; margin-top: 0; }
+.intro .back > * { animation: settle .45s var(--out) both; animation-delay: 1.35s; }
+.intro .back > :nth-child(1) { animation-delay: .35s; }
+.intro .back > :nth-child(2) { animation-delay: .7s; }
+.intro .back > :nth-child(3) { animation-delay: .95s; }
+.intro .back > :nth-child(4) { animation-delay: 1.15s; }
+.intro .headword h2 { font-size: 2.75rem; padding: .1em .06em .12em 0; animation: write .7s var(--out) .4s both; clip-path: inset(0 100% 0 0); }
+.intro .sentence .ans { animation-delay: 1.4s; }
+@keyframes stamp { from { opacity: 0; transform: scale(1.5) rotate(-4deg); } to { opacity: 1; transform: none; } }
 .sentence { font-family: var(--text); font-size: 1.375rem; line-height: 1.55; margin: 0 0 var(--s3); }
 .sentence .blank { display: inline-block; min-width: 5.5rem; border-bottom: 2px solid var(--accent); color: var(--muted); font-family: var(--ui);
   font-size: var(--t14); font-weight: 500; text-align: center; line-height: 1.7; padding: 0 var(--s1); }

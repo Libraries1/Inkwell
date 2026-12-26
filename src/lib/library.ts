@@ -155,6 +155,8 @@ export function allocate(total: number, claims: readonly Claim[], seed?: string)
 /* ---------- the day's plan ---------- */
 
 const DAY = 86400e3;
+/** Time between a card's first look and the first time it is asked, so other cards come in between. */
+export const INTRO_GAP_MS = 60e3;
 /** Notes listed as confusable are introduced at least this many days apart. */
 export const CONFUSABLE_GAP_DAYS = 7;
 /** A review held back for a sibling or confusable is never more than this many days late. */
@@ -178,7 +180,7 @@ export interface DayPlan {
   buried: string[];
 }
 
-const emptyQueue = (): Queue => ({ learning: [], review: [], new: [], laterToday: [], counts: { new: 0, learning: 0, review: 0 } });
+const emptyQueue = (): Queue => ({ learning: [], soon: [], review: [], new: [], laterToday: [], counts: { new: 0, learning: 0, review: 0 } });
 
 /** Confusable links, both directions, between notes that exist. */
 function confusables(notes: Map<string, Note>): Map<string, Set<string>> {
@@ -214,8 +216,8 @@ export function planDay(input: PlanInput): DayPlan {
   const noteFirst = new Map<string, number>();
   for (const [id, st] of states) {
     const info = cardInfo.get(id);
-    if (!info || !st.firstSrs) continue;
-    const t = new Date(st.firstSrs).getTime();
+    if (!info || !st.startedAt) continue;
+    const t = new Date(st.startedAt).getTime();
     const prev = noteFirst.get(info.card.noteId);
     if (prev === undefined || t < prev) noteFirst.set(info.card.noteId, t);
   }
@@ -228,11 +230,11 @@ export function planDay(input: PlanInput): DayPlan {
   let typedIntroduced = 0;
   let typedReviews = 0;
   for (const r of today) {
-    if (r.mode !== 'srs') continue;
+    if (r.mode === 'cram') continue;
     const info = cardInfo.get(r.cardId);
     if (!info) continue;
     busy.add(info.card.noteId);
-    const first = states.get(r.cardId)?.firstSrs;
+    const first = states.get(r.cardId)?.startedAt;
     if (first && new Date(first) < start) {
       reviewsBy.set(info.leaf.id, (reviewsBy.get(info.leaf.id) ?? 0) + 1);
       if (info.group.id !== info.leaf.id) reviewsBy.set(info.group.id, (reviewsBy.get(info.group.id) ?? 0) + 1);
@@ -241,7 +243,7 @@ export function planDay(input: PlanInput): DayPlan {
   }
   for (const [id, st] of states) {
     const info = cardInfo.get(id);
-    if (!info || !st.firstSrs || new Date(st.firstSrs) < start) continue;
+    if (!info || !st.startedAt || new Date(st.startedAt) < start) continue;
     if (isTyped(info.card)) typedIntroduced++;
     else {
       introduced++;
@@ -262,8 +264,16 @@ export function planDay(input: PlanInput): DayPlan {
       const list: CardDef[] = [];
       for (const c of l.cards) {
         const st = states.get(c.id);
-        if (!st || st.card.state === State.New) {
+        if (!st?.startedAt) {
           list.push(c);
+          continue;
+        }
+        // Shown for the first time but never asked: due a minute later, on any day.
+        if (st.card.state === State.New) {
+          const due = new Date(new Date(st.startedAt).getTime() + INTRO_GAP_MS);
+          if (due <= now) q.learning.push(c);
+          else q.soon.push({ card: c, due });
+          busy.add(c.noteId);
           continue;
         }
         const due = new Date(st.card.due);
@@ -337,7 +347,7 @@ export function planDay(input: PlanInput): DayPlan {
 
   const leafNewLeft = new Map<string, number>();
   for (const l of leaves) {
-    const used = l.cards.filter((c) => !isTyped(c) && states.get(c.id)?.firstSrs && new Date(states.get(c.id)!.firstSrs!) >= start).length;
+    const used = l.cards.filter((c) => !isTyped(c) && states.get(c.id)?.startedAt && new Date(states.get(c.id)!.startedAt!) >= start).length;
     leafNewLeft.set(l.id, Math.max(0, capOf(l.id, 'newPerDay', l.groupId === l.id ? undefined : l.file.deck) - used));
   }
   const claims: Claim[] = groups.map((g) => {
@@ -386,7 +396,7 @@ export function planDay(input: PlanInput): DayPlan {
   }
 
   for (const q of queues.values()) {
-    q.counts = { new: q.new.length, learning: q.learning.length + q.laterToday.length, review: q.review.length } satisfies DeckCounts;
+    q.counts = { new: q.new.length, learning: q.learning.length + q.soon.length + q.laterToday.length, review: q.review.length } satisfies DeckCounts;
   }
   return { queues, shares, buried };
 }
@@ -429,7 +439,7 @@ export function forecast(
   let unstarted = 0;
   for (const c of cards) {
     const st = states.get(c.id);
-    if (!st || st.card.state === State.New) unstarted++;
+    if (!st?.startedAt) unstarted++;
     else run(st.card, opts.now.getTime());
   }
   for (let d = 0; d < days && unstarted > 0; d++) {
