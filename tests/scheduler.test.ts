@@ -22,7 +22,7 @@ describe('replay', () => {
     const st = replay(log, f).get('a:cloze')!;
     expect(st.card.reps).toBe(2);
     expect(st.shown).toBe(2);
-    expect(st.firstSrs).toBe('2026-12-01T10:00:00Z');
+    expect(st.startedAt).toBe('2026-12-01T10:00:00Z');
   });
 
   it('is independent of log order and drops duplicates', () => {

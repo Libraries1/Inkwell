@@ -65,11 +65,12 @@ export async function loadSnapshot(): Promise<Snapshot> {
 
 export interface ReviewInput {
   cardId: string;
-  rating: 1 | 2 | 3 | 4;
+  /** 0 only with mode `intro`. */
+  rating: 0 | 1 | 2 | 3 | 4;
   ms: number;
   example: number;
   exampleId?: string;
-  mode: 'srs' | 'cram';
+  mode: 'srs' | 'cram' | 'intro';
   answer?: string;
 }
 
@@ -214,9 +215,10 @@ export function viewsFor(derived: Derived, deckId: string): DeckView[] {
 
 /** One queue for a session over several decks; the day's plan already applied every limit. */
 export function mergeQueues(views: DeckView[]): Queue {
-  const q: Queue = { learning: [], review: [], new: [], laterToday: [], counts: { new: 0, learning: 0, review: 0 } };
+  const q: Queue = { learning: [], soon: [], review: [], new: [], laterToday: [], counts: { new: 0, learning: 0, review: 0 } };
   for (const v of views) {
     q.learning.push(...v.queue.learning);
+    q.soon.push(...v.queue.soon);
     q.review.push(...v.queue.review);
     q.new.push(...v.queue.new);
     q.laterToday.push(...v.queue.laterToday);
@@ -224,6 +226,7 @@ export function mergeQueues(views: DeckView[]): Queue {
     q.counts.learning += v.queue.counts.learning;
     q.counts.review += v.queue.counts.review;
   }
+  q.soon.sort((a, b) => a.due.getTime() - b.due.getTime());
   q.laterToday.sort((a, b) => a.due.getTime() - b.due.getTime());
   return q;
 }

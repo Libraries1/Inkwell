@@ -1,12 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { answersMatch, clozeAnswer, fillCloze } from '../lib/cloze';
-import { pickExample, type CardDef } from '../lib/cards';
+import { isTyped, pickExample, type CardDef } from '../lib/cards';
 import { formatInterval, makeScheduler, nextCard, previewIntervals } from '../lib/scheduler';
 import type { Note, Settings } from '../lib/schema';
 import { speak, stopSpeaking } from '../lib/speech';
 import { mergeQueues, recordReview, undoReview, viewsFor, type Derived } from '../lib/store';
 import { Icon, Raven, type Mood } from './Art';
-import { CardView, typeLabel } from './CardView';
+import { CardIntro, CardView, TypeTag } from './CardView';
 
 interface Props {
   deckId: string;
@@ -22,6 +22,8 @@ interface Current {
   note: Note;
   example: number;
   shownAt: number;
+  /** First time this card appears: present it, don't ask it. Rewrites are exercises, so they are always asked. */
+  intro: boolean;
 }
 
 const GRADES = [
@@ -48,10 +50,15 @@ export function Study({ deckId, derived, settings, refresh, saveSettings, go }: 
   const [reviewed, setReviewed] = useState(0);
   const inputRef = useRef<HTMLInputElement | HTMLTextAreaElement>(null);
   const [menu, setMenu] = useState(false);
-  const [session, setSession] = useState({ remembered: 0, ms: 0 });
+  const [session, setSession] = useState({ graded: 0, remembered: 0, ms: 0 });
   const companion = useCompanion(settings.companion);
 
   const f = useMemo(() => makeScheduler(settings.retention), [settings.retention]);
+
+  const play = useCallback(
+    (text: string) => speak(text, { voiceURI: settings.voiceURI, rate: settings.speechRate }),
+    [settings.voiceURI, settings.speechRate],
+  );
 
   const show = useCallback(
     (card: CardDef | undefined) => {
@@ -65,13 +72,16 @@ export function Study({ deckId, derived, settings, refresh, saveSettings, go }: 
         setCur(null);
         return;
       }
-      const prior = derived.states.get(card.id)?.shown ?? 0;
-      setCur({ card, note, example: pickExample(card, prior), shownAt: Date.now() });
+      const state = derived.states.get(card.id);
+      const intro = !state?.startedAt && !isTyped(card);
+      const example = pickExample(card, state?.shown ?? 0);
+      setCur({ card, note, example, shownAt: Date.now(), intro });
+      if (intro && settings.autoPlay && !settings.muted) play(fillCloze(note.examples[example]?.text ?? note.fields.headword ?? ''));
       setRevealed(false);
       setTyped('');
       companion.newCard();
     },
-    [derived],
+    [derived, play, settings.autoPlay, settings.muted],
   );
 
   // Pick the next card once the data reflects the last grade (or undo).
@@ -96,16 +106,11 @@ export function Study({ deckId, derived, settings, refresh, saveSettings, go }: 
 
   useEffect(() => () => stopSpeaking(), []);
 
-  const play = useCallback(
-    (text: string) => speak(text, { voiceURI: settings.voiceURI, rate: settings.speechRate }),
-    [settings.voiceURI, settings.speechRate],
-  );
-
   const deckOfCur = cur ? derived.cardById.get(cur.card.id)?.deck : undefined;
   const typeMode = cur?.card.template === 'rewrite' || (cur?.card.template === 'cloze' && deckOfCur?.deck.answerMode === 'type');
 
   const reveal = useCallback(() => {
-    if (!cur || revealed) return;
+    if (!cur || revealed || cur.intro) return;
     setRevealed(true);
     if (settings.autoPlay && !settings.muted) {
       if (cur.card.template === 'cloze') play(fillCloze(cur.note.examples[cur.example]?.text ?? ''));
@@ -133,7 +138,7 @@ export function Study({ deckId, derived, settings, refresh, saveSettings, go }: 
         );
         setHistory((h) => [...h, { reviewId: line.id, cardId: cur.card.id }]);
         setReviewed((n) => n + 1);
-        setSession((x) => ({ remembered: x.remembered + (rating > 1 ? 1 : 0), ms: x.ms + Math.min(Date.now() - cur.shownAt, 120000) }));
+        setSession((x) => ({ graded: x.graded + 1, remembered: x.remembered + (rating > 1 ? 1 : 0), ms: x.ms + Math.min(Date.now() - cur.shownAt, 120000) }));
         companion.graded(rating);
         await refresh();
         setPending({ avoid: cur.card.id });
@@ -143,6 +148,27 @@ export function Study({ deckId, derived, settings, refresh, saveSettings, go }: 
     },
     [cur, revealed, busy, typed, typeMode, settings, refresh],
   );
+
+  /** Leave a first look: the card counts as started, without a grade, and comes back to be asked soon. */
+  const meet = useCallback(async () => {
+    if (!cur?.intro || busy) return;
+    setBusy(true);
+    stopSpeaking();
+    try {
+      const ms = Date.now() - cur.shownAt;
+      const line = await recordReview(
+        { cardId: cur.card.id, rating: 0, ms, example: cur.example, exampleId: cur.note.examples[cur.example]?.id, mode: 'intro' },
+        settings,
+      );
+      setHistory((h) => [...h, { reviewId: line.id, cardId: cur.card.id }]);
+      setReviewed((n) => n + 1);
+      setSession((x) => ({ ...x, ms: x.ms + Math.min(ms, 120000) }));
+      await refresh();
+      setPending({ avoid: cur.card.id });
+    } finally {
+      setBusy(false);
+    }
+  }, [cur, busy, settings, refresh]);
 
   const undo = useCallback(async () => {
     const last = history[history.length - 1];
@@ -168,11 +194,12 @@ export function Study({ deckId, derived, settings, refresh, saveSettings, go }: 
       if (inField) return;
       if (e.key === ' ' || e.key === 'Enter') {
         e.preventDefault();
-        if (!revealed) reveal();
+        if (cur?.intro) void meet();
+        else if (!revealed) reveal();
         else void grade(3);
       } else if (revealed && ['1', '2', '3', '4'].includes(e.key)) {
         void grade(Number(e.key) as 1 | 2 | 3 | 4);
-      } else if ((e.key === 'r' || e.key === 'R') && cur && revealed) {
+      } else if ((e.key === 'r' || e.key === 'R') && cur && (revealed || cur.intro)) {
         play(cur.card.template === 'cloze' ? fillCloze(cur.note.examples[cur.example]?.text ?? '') : (cur.note.fields.models?.[0] ?? ''));
       } else if (e.key === 'z' || e.key === 'Z') {
         void undo();
@@ -180,7 +207,7 @@ export function Study({ deckId, derived, settings, refresh, saveSettings, go }: 
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [revealed, reveal, grade, undo, cur, play]);
+  }, [revealed, reveal, grade, meet, undo, cur, play]);
 
   const intervals = useMemo(
     () => (cur ? previewIntervals(f, derived.states.get(cur.card.id), new Date()) : null),
@@ -220,7 +247,7 @@ export function Study({ deckId, derived, settings, refresh, saveSettings, go }: 
         <div class="track-wrap">
           <div class="track" role="progressbar" aria-label="Session progress" aria-valuemin={0} aria-valuemax={total} aria-valuenow={reviewed}>
             <div class="fill" style={{ width: `${progress * 100}%` }} />
-            {companion.on && cur && (
+            {companion.on && cur && !cur.intro && (
               <span class="perch" style={{ left: `${Math.min(96, Math.max(4, progress * 100))}%` }}>
                 <Raven mood={companion.mood} size={46} stepKey={reviewed} />
               </span>
@@ -239,12 +266,20 @@ export function Study({ deckId, derived, settings, refresh, saveSettings, go }: 
         <Done queue={queue} reviewed={reviewed} session={session} go={go} canUndo={history.length > 0} undo={() => void undo()} companion={companion.on} />
       ) : (
         <>
-          <div class="card-area" onClick={() => !typeMode && reveal()} onTouchStart={onTouchStart} onTouchEnd={onTouchEnd}>
-            <div class="label card-label">
-              {(deckOfCur?.deck.name ?? title) + ' · ' + typeLabel(cur.note.type)}
-              {kindLabel(derived, queue, cur.card.id)}
+          <div key={`${cur.card.id}@${cur.shownAt}`} class={`card-area${cur.intro ? ' intro' : ''}`} onClick={() => !typeMode && reveal()} onTouchStart={onTouchStart} onTouchEnd={onTouchEnd}>
+            <div class="card-head">
+              <div class="card-head-text">
+                <TypeTag type={cur.note.type} />
+                <div class="label">
+                  {deckOfCur?.deck.name ?? title}
+                  {cur.intro ? ' · First look' : kindLabel(derived, queue, cur.card.id)}
+                </div>
+              </div>
+              {cur.intro && settings.companion === 'lively' && <Raven key={cur.card.id} mood="post" size={76} />}
             </div>
-            {cur.card.template === 'rewrite' ? (
+            {cur.intro ? (
+              <CardIntro card={cur.card} note={cur.note} exampleIdx={cur.example} onPlay={play} />
+            ) : cur.card.template === 'rewrite' ? (
               <RewriteCard note={cur.note} revealed={revealed} typed={typed} setTyped={setTyped} inputRef={inputRef} onPlay={play} />
             ) : (
               <CardView
@@ -272,7 +307,11 @@ export function Study({ deckId, derived, settings, refresh, saveSettings, go }: 
             <button class="undo" aria-label="Undo last grade" title="Undo (Z), or swipe down on the card" disabled={history.length === 0 || busy} onClick={() => void undo()}>
               <Icon name="undo" size={22} />
             </button>
-            {!revealed ? (
+            {cur.intro ? (
+              <button class="btn primary show" disabled={busy} onClick={() => void meet()}>
+                Got it
+              </button>
+            ) : !revealed ? (
               <button class="btn primary show" onClick={reveal}>
                 {typeMode ? 'Check' : 'Show answer'}
               </button>
@@ -317,7 +356,7 @@ export function Study({ deckId, derived, settings, refresh, saveSettings, go }: 
 
 function kindLabel(derived: Derived, queue: ReturnType<typeof mergeQueues>, id: string): string {
   if (!derived.states.get(id)) return ' · New';
-  return queue.learning.some((x) => x.id === id) ? ' · Learning' : '';
+  return [...queue.learning, ...queue.soon.map((x) => x.card)].some((x) => x.id === id) ? ' · Learning' : '';
 }
 
 /**
@@ -465,7 +504,7 @@ function RewriteCard(props: {
 function Done(props: {
   queue: ReturnType<typeof mergeQueues>;
   reviewed: number;
-  session: { remembered: number; ms: number };
+  session: { graded: number; remembered: number; ms: number };
   go: (p: string) => void;
   canUndo: boolean;
   undo: () => void;
@@ -495,10 +534,12 @@ function Done(props: {
             <b class="num">{minutes} min</b>
             <span>studied</span>
           </div>
-          <div>
-            <b class="num">{Math.round((session.remembered / reviewed) * 100)}%</b>
-            <span>remembered</span>
-          </div>
+          {session.graded > 0 && (
+            <div>
+              <b class="num">{Math.round((session.remembered / session.graded) * 100)}%</b>
+              <span>remembered</span>
+            </div>
+          )}
         </div>
       )}
       <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem', width: '100%', maxWidth: '24rem', marginTop: '0.5rem' }}>

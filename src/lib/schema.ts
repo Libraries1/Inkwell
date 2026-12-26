@@ -203,16 +203,18 @@ export const ReviewLineSchema = z.object({
   id: z.string().min(1),
   cardId: z.string().min(1),
   ts: z.string().datetime(),
-  rating: z.number().int().min(1).max(4),
+  /** 1 Again, 2 Hard, 3 Good, 4 Easy; 0 only on `intro` lines, which carry no grade. */
+  rating: z.number().int().min(0).max(4),
   ms: z.number().int().min(0),
   example: z.number().int().min(0),
   /** Stable id of the example shown (schema 2); `example` stays the index for older readers. */
   exampleId: z.string().optional(),
-  mode: z.enum(['srs', 'cram']),
+  /** `intro`: the card's first look. It starts the card without a grade, so FSRS begins at the first real answer. */
+  mode: z.enum(['srs', 'cram', 'intro']),
   device: z.string().min(1),
   app: z.string(),
   answer: z.string().optional(),
-});
+}).refine((l) => (l.mode === 'intro') === (l.rating === 0), { path: ['rating'], message: 'rating is 0 on intro lines and 1 to 4 on every other line' });
 
 export const UndoLineSchema = z.object({
   type: z.literal('undo'),
